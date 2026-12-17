@@ -140,7 +140,8 @@ runs/             eğitim çıktıları (git'e girmez)
 
 | Yer | İçerik |
 |---|---|
-| [SPEC.md](SPEC.md) | Projenin tam tanımı: hedef, kapsam, kararlar, tasarım, uygulama adımları |
+| [SPEC.md](SPEC.md) | v1'in (Faz 1) tam tanımı: hedef, kapsam, kararlar, tasarım, uygulama adımları |
+| [docs/specs/faz-2.md](docs/specs/faz-2.md) | **Faz 2 (devam ediyor):** labirentler, ölçekleme ve keşif, canlı dashboard, SARSA |
 | [docs/learning/](docs/learning/) | **Buradan başlayın.** RL kavramlarının Türkçe açıklamaları |
 | [docs/decisions/](docs/decisions/) | ADR'ler: her kararın bağlamı, seçenekleri ve sonuçları |
 | [docs/experiments/](docs/experiments/) | Deney günlüğü: config, komut, sonuç, yorum |
@@ -168,6 +169,11 @@ runs/             eğitim çıktıları (git'e girmez)
 | [0010](docs/decisions/0010-run-ciktisi-ve-event-akisi.md) | Run çıktısı ve event akışı |
 | [0011](docs/decisions/0011-grafikler-ve-degerlendirme.md) | Grafikler ve değerlendirme |
 | [0012](docs/decisions/0012-dashboard.md) | Dashboard |
+| [0013](docs/decisions/0013-faz-2-kapsam-ve-sira.md) | Faz 2: kapsam, faz sırası, çalışma şekli |
+| [0014](docs/decisions/0014-labirent-uretimi.md) | Labirent üretimi |
+| [0015](docs/decisions/0015-olcekleme-ve-kesif.md) | Ölçekleme ve keşif: `q_init`, snapshot'ta greedy, deney tasarımı |
+| [0016](docs/decisions/0016-canli-takip-ve-buyuk-haritalar.md) | Dashboard: canlı takip ve büyük haritalar |
+| [0017](docs/decisions/0017-sarsa-ve-ucurum.md) | SARSA ve uçurum hücresi |
 
 **Deneyler:**
 - [2026-12-17: İlk hiperparametre ayarı](docs/experiments/2026-12-17-ilk-hiperparametre-ayari.md). Kaç episode gerçekten gerekli? `decay_fraction` önemli mi?
