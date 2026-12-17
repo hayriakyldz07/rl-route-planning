@@ -40,6 +40,20 @@ Büyük labirentte ajan hedefe rastgele dolaşarak çok zor rastlar. Hedefe vara
 
   Episode sayılarını tek tek taramak 31x31'de saatler sürerdi. ε takvimi toplam episode'a bağlı olduğu için "X'te optimal oldu", "X episode yeter" demek değildir. Seçilen config değeri bu yüzden ayrıca 20 run ile doğrulanır.
 
+## Uygulama notları (Faz 2, Adım 3)
+- **Ayrı RNG:** snapshot ölçümünde `default_rng([seed, 1])` kullanılır. `act`, `greedy_action`, `greedy_path` ve `run_episode` isteğe bağlı bir `rng` alır. Verilmezse ajanın kendi RNG'si kullanılır (v1 davranışı). Test, dışarıdan RNG verildiğinde ajanın RNG durumunun hiç değişmediğini doğruluyor.
+- **Eğitim sonundaki greedy** (`metrics.json`) v1'deki gibi ajanın kendi RNG'siyle hesaplanır. Bu, eğitimden sonra çalıştığı için Q-tablosunu etkilemez. v1 metrikleri de aynı kalır.
+- **Regresyon referansı:** v1'in üç config'inin Q-tabloları, Faz 2 kodu yazılmadan önce `tests/data/v1_q_tables/` altına kaydedildi. `tests/test_regression_v1.py` bunlarla `array_equal` karşılaştırması yapar.
+- **Uyum:** `q_init`, `metrics.json`'a da yazılır. `evaluate` ve `runlog` eski run'larda (`q_init` yok) 0.0 varsayar.
+- **İlk ölçüm (seed 42):**
+
+  | Harita | Episode | Süre | Greedy ilk optimal (snapshot aralığıyla) |
+  |---|---|---|---|
+  | 15x15 | 3000 | 2.3 sn | 375. episode |
+  | 31x31 | 10000 | 14.8 sn | 250. episode (ilk snapshot) |
+
+  31x31'in `events.jsonl`'u 3.6 MB. Bu rakamlar config'lerdeki episode sayılarının yine çok cömert olduğunu gösteriyor. Asıl ayar Adım 5'teki deneyde yapılacak.
+
 ## Sonuçlar
 - Dashboard "greedy yol uzunluğu – BFS" eğrisini çizebilir. Bu, öğrenmenin asıl göstergesidir.
 - `q_init` deneyde iyimser başlangıcın etkisini sayıyla gösterir. v1'in "örtük iyimserlik" gözlemi bilinçli bir parametreye dönüşür.

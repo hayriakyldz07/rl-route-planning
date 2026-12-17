@@ -110,6 +110,11 @@ class RunLog:
         return None if self.start is None else int(self.start["config"]["episodes"])
 
     @property
+    def q_init(self) -> float:
+        """Initial Q value of the run (0.0 for runs made before Phase 2)."""
+        return 0.0 if self.start is None else float(self.start["config"].get("q_init", 0.0))
+
+    @property
     def bfs_length(self) -> int | None:
         return None if self.start is None else self.start["bfs_length"]
 

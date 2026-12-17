@@ -66,7 +66,8 @@ def evaluate_run(run_dir: str | Path) -> Evaluation:
     grid_map = parse_map("\n".join(start["map"]), name=start.get("map_name", "map"))
     env = GridWorldEnv(grid_map, rewards=cfg["rewards"], max_steps_factor=cfg["max_steps_factor"])
     agent = QLearningAgent(
-        env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"], seed=cfg["seed"]
+        env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"],
+        seed=cfg["seed"], q_init=cfg.get("q_init", 0.0),  # runs before Phase 2 have no q_init
     )
     agent.load(q_path)
 
@@ -98,7 +99,7 @@ def report_text(ev: Evaluation) -> str:
         f"BFS shortest path: {ev.bfs_length} | greedy path: {greedy} | {verdict}",
         "",
         "Policy (greedy action per cell):",
-        policy_ascii(ev.grid_map, ev.agent.q),
+        policy_ascii(ev.grid_map, ev.agent.q, ev.agent.q_init),
         "",
         "Greedy path:",
         path_ascii(ev.grid_map, ev.greedy_path),

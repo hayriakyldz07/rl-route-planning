@@ -241,7 +241,8 @@ def q_tab(log: RunLog) -> None:
                 f"{len(path) - 1} adım · BFS {log.bfs_length} · {verdict}")
 
     left, right = st.columns(2)
-    left.pyplot(plots.policy_arrows(m, q, path, title="Politika okları + greedy yol"))
+    left.pyplot(plots.policy_arrows(m, q, path, title="Politika okları + greedy yol",
+                                    q_init=log.q_init))
     right.pyplot(plots.q_heatmap(m, q, title="max-Q (hücre başına)"))
 
     rows = []
@@ -252,7 +253,8 @@ def q_tab(log: RunLog) -> None:
             values = q[r * m.width + c]
             rows.append({"durum": r * m.width + c, "hücre": f"({r},{c})",
                          **dict(zip(ACTION_NAMES, values)),
-                         "greedy": ACTION_NAMES[int(np.argmax(values))] if values.any() else "?"})
+                         "greedy": "?" if np.all(values == log.q_init)
+                         else ACTION_NAMES[int(np.argmax(values))]})
     table = pd.DataFrame(rows).set_index("durum")
     st.markdown("**Q-table** (duvarlar ve hedef hariç; satırdaki en yüksek değer kalın)")
     st.dataframe(

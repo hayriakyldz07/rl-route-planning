@@ -103,3 +103,18 @@ def test_real_run_snapshots_and_greedy_path(trained):
     assert log.episode(10)["episode"] == 10
     with pytest.raises(KeyError):
         log.snapshot(3)
+
+
+def test_q_init_defaults_for_old_runs(tmp_path):
+    ev = tmp_path / "events.jsonl"
+    write_lines(ev, [START])  # a v1 run_start has no q_init
+    log = RunLog(tmp_path)
+    log.refresh()
+    assert log.q_init == 0.0
+
+    other = tmp_path / "new"
+    other.mkdir()
+    write_lines(other / "events.jsonl", [{**START, "config": {"episodes": 3, "q_init": 1.0}}])
+    log2 = RunLog(other)
+    log2.refresh()
+    assert log2.q_init == 1.0

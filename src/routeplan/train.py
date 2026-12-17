@@ -36,6 +36,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "episodes": 2000,
     "alpha": 0.1,
     "gamma": 0.99,
+    "q_init": 0.0,
     "epsilon": {"start": 1.0, "end": 0.05, "decay_fraction": 0.7},
     "rewards": {"goal": 1.0, "step": -0.01, "wall": -0.1},
     "max_steps_factor": 4,
@@ -82,6 +83,9 @@ def normalize_config(raw: dict[str, Any], source: str = "config") -> dict[str, A
             raise ConfigError(f"{source}: '{key}' must be an integer >= 1, got {cfg[key]!r}")
     if not isinstance(cfg["seed"], int) or isinstance(cfg["seed"], bool) or cfg["seed"] < 0:
         raise ConfigError(f"{source}: 'seed' must be an integer >= 0, got {cfg['seed']!r}")
+    if not isinstance(cfg["q_init"], (int, float)) or isinstance(cfg["q_init"], bool):
+        raise ConfigError(f"{source}: 'q_init' must be a number, got {cfg['q_init']!r}")
+    cfg["q_init"] = float(cfg["q_init"])
     return cfg
 
 
@@ -104,8 +108,11 @@ def resolve_map_path(map_path: str, config_path: Path | None = None) -> Path:
 # --- terminal rendering -------------------------------------------------------------------------
 
 
-def policy_ascii(grid_map: GridMap, q: np.ndarray) -> str:
-    """Greedy action per free cell as ^ > v <; '#' wall, 'G' goal, '?' never updated."""
+def policy_ascii(grid_map: GridMap, q: np.ndarray, q_init: float = 0.0) -> str:
+    """Greedy action per free cell as ^ > v <; '#' wall, 'G' goal, '?' never updated.
+
+    "Never updated" means the cell's Q-row still equals q_init everywhere.
+    """
     rows = []
     for r in range(grid_map.height):
         row = []
@@ -117,7 +124,8 @@ def policy_ascii(grid_map: GridMap, q: np.ndarray) -> str:
                 row.append("G")
             else:
                 values = q[r * grid_map.width + c]
-                row.append("?" if not values.any() else ARROWS[int(np.argmax(values))])
+                unvisited = bool(np.all(values == q_init))
+                row.append("?" if unvisited else ARROWS[int(np.argmax(values))])
         rows.append(" ".join(row))
     return "\n".join(rows)
 
@@ -168,8 +176,12 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
     bfs_length = shortest_path_length(grid_map)
     env = GridWorldEnv(grid_map, rewards=cfg["rewards"], max_steps_factor=cfg["max_steps_factor"])
     agent = QLearningAgent(
-        env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"], seed=cfg["seed"]
+        env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"],
+        seed=cfg["seed"], q_init=cfg["q_init"],
     )
+    # Separate RNG for the greedy rollouts at snapshots: measuring the policy must not
+    # consume the agent's RNG, or adding snapshots would change the training itself.
+    eval_rng = np.random.default_rng([cfg["seed"], 1])
     n_episodes = cfg["episodes"]
     schedule = EpsilonSchedule(n_episodes=n_episodes, **cfg["epsilon"])
 
@@ -214,12 +226,15 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
                 episode_events.append(episode_event)
                 events.write(episode_event)
                 if ep % cfg["snapshot_every"] == 0 or ep == n_episodes - 1:
+                    snap_greedy = agent.greedy_path(env, rng=eval_rng)
                     events.write(
                         {
                             "type": "snapshot",
                             "episode": ep,
                             "trajectory": result.trajectory,
                             "q": agent.q,
+                            "greedy_length": len(snap_greedy) - 1,
+                            "greedy_reached_goal": snap_greedy[-1] == grid_map.goal,
                         }
                     )
         except KeyboardInterrupt:
@@ -237,6 +252,7 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
             "map": grid_map.name,
             "episodes": n_episodes,
             "seed": cfg["seed"],
+            "q_init": cfg["q_init"],
             "bfs_length": bfs_length,
             "greedy_length": greedy_length,
             "greedy_reached_goal": reached,
@@ -252,7 +268,8 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
         (run_dir / "metrics.json").write_text(
             json.dumps(metrics, indent=2), encoding="utf-8"
         )
-        write_run_plots(run_dir, grid_map, agent.q, episode_events, greedy, bfs_length)
+        write_run_plots(run_dir, grid_map, agent.q, episode_events, greedy, bfs_length,
+                        q_init=cfg["q_init"])
         # run_end is written last: once a reader sees it, every output file exists.
         events.write(
             {
@@ -280,7 +297,7 @@ def summary_text(result: TrainResult) -> str:
             f"mean steps {m['mean_steps_last_100']:.1f}, mean return {m['mean_return_last_100']:.3f}",
             "",
             "Policy (greedy action per cell):",
-            policy_ascii(result.grid_map, result.q),
+            policy_ascii(result.grid_map, result.q, result.metrics["q_init"]),
             "",
             "Greedy path:",
             path_ascii(result.grid_map, result.greedy_path),

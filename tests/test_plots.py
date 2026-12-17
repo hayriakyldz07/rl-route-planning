@@ -68,3 +68,11 @@ def test_write_run_plots_writes_pngs(tmp_path, map4):
     assert [p.name for p in paths] == list(PLOT_FILES)
     for p in paths:
         assert p.read_bytes()[:8] == PNG_MAGIC
+
+
+def test_policy_arrows_marks_q_init_rows_as_unvisited(map4):
+    q = np.full((16, 4), 1.0)
+    fig = policy_arrows(map4, q, q_init=1.0)
+    question_marks = [t for t in fig.axes[0].texts if t.get_text() == "?"]
+    n_free = 16 - len(map4.walls) - 1  # minus the goal
+    assert len(question_marks) == n_free

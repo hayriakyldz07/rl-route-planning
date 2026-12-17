@@ -177,3 +177,46 @@ def test_cli_non_optimal_still_exits_zero(tmp_path, project_root):
     assert proc.returncode == 0, proc.stderr
     assert "NOT OPTIMAL" in proc.stdout
     assert "WARNING" in proc.stderr
+
+
+# --- Phase 2: q_init, greedy at snapshots, maze config ---------------------------------------------
+
+
+def test_snapshots_carry_greedy_length(tmp_path, config_dir):
+    result = run_training(config_dir / "4x4.yaml", tmp_path / "run")
+    events, _ = read_events(result.run_dir / "events.jsonl")
+    snapshots = [e for e in events if e["type"] == "snapshot"]
+    assert all({"greedy_length", "greedy_reached_goal"} <= set(s) for s in snapshots)
+    first, last = snapshots[0], snapshots[-1]
+    assert not (first["greedy_reached_goal"] and first["greedy_length"] == 4)  # after 1 episode
+    assert last["greedy_reached_goal"] and last["greedy_length"] == result.metrics["greedy_length"]
+
+
+def test_q_init_config(tmp_path, project_root):
+    cfg_path = write_config(tmp_path, project_root, q_init=1)
+    result = run_training(cfg_path, tmp_path / "run")
+    saved = yaml.safe_load((result.run_dir / "config.yaml").read_text(encoding="utf-8"))
+    assert saved["q_init"] == 1.0 and result.metrics["q_init"] == 1.0
+    assert normalize_config({"map": "m.txt"})["q_init"] == 0.0
+
+
+@pytest.mark.parametrize("bad", [True, "high", None])
+def test_q_init_must_be_a_number(bad):
+    with pytest.raises(ConfigError, match="'q_init' must be a number"):
+        normalize_config({"map": "m.txt", "q_init": bad})
+
+
+def test_policy_ascii_respects_q_init(project_root):
+    from routeplan.maps import load_map
+
+    m = load_map(project_root / "maps" / "2x2.txt")
+    q = np.full((4, 4), 1.0)
+    q[0, 1] = 0.5  # S was updated: its best action is still an untried one (value 1.0)
+    assert policy_ascii(m, q, q_init=1.0) == "^ ?\n? G"
+    assert policy_ascii(m, q) == "^ ^\n^ G"  # with q_init = 0 nothing looks unvisited
+
+
+def test_maze_15x15_trains_to_optimal(tmp_path, config_dir):
+    result = run_training(config_dir / "maze-15x15.yaml", tmp_path / "run")
+    assert result.metrics["optimal"] is True
+    assert result.metrics["bfs_length"] == 60

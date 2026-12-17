@@ -163,11 +163,15 @@ def _label(ax: Any, cell: Cell, text: str, corner: bool = False, color: str = IN
 
 
 def policy_arrows(
-    grid_map: GridMap, q: np.ndarray, path: Sequence[Cell] | None = None, title: str | None = None
+    grid_map: GridMap,
+    q: np.ndarray,
+    path: Sequence[Cell] | None = None,
+    title: str | None = None,
+    q_init: float = 0.0,
 ) -> Figure:
     """Greedy action per free cell as an arrow; the greedy path's cells are shaded.
 
-    Cells whose Q-row is all zero (never updated) show '?' instead of an arrow.
+    Cells whose Q-row still equals q_init everywhere (never updated) show '?' instead.
     """
     path_cells = {tuple(p) for p in (path or [])}
     fig, ax = _grid_figure(grid_map)
@@ -186,7 +190,7 @@ def policy_arrows(
             if cell == grid_map.start:
                 _label(ax, cell, "S", corner=True)
             row = q[r * grid_map.width + c]
-            if not row.any():
+            if np.all(row == q_init):
                 ax.text(c, r, "?", ha="center", va="center", fontsize=9, color=INK_2)
                 continue
             dr, dc = ACTION_DELTAS[int(np.argmax(row))]
@@ -269,6 +273,7 @@ def write_run_plots(
     episodes: Sequence[Mapping[str, Any]],
     greedy_path: Sequence[Cell],
     bfs_length: int | None,
+    q_init: float = 0.0,
 ) -> list[Path]:
     """Write learning_curve.png, policy.png and q_heatmap.png into run_dir."""
     run_dir = Path(run_dir)
@@ -280,7 +285,7 @@ def write_run_plots(
     return [
         save_figure(learning_curve(episodes, bfs_length, title=grid_map.name),
                     run_dir / PLOT_FILES[0]),
-        save_figure(policy_arrows(grid_map, q, greedy_path, title=policy_title),
+        save_figure(policy_arrows(grid_map, q, greedy_path, title=policy_title, q_init=q_init),
                     run_dir / PLOT_FILES[1]),
         save_figure(q_heatmap(grid_map, q, title=f"{grid_map.name}  ·  max-Q per cell"),
                     run_dir / PLOT_FILES[2]),

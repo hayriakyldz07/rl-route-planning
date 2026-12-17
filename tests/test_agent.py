@@ -205,3 +205,41 @@ def test_agent_learns_shortest_path(project_root, name, episodes):
 def test_training_is_reproducible(project_root):
     env = GridWorldEnv(load_map(project_root / "maps" / "4x4.txt"))
     assert np.array_equal(train(env, 200, seed=3).q, train(env, 200, seed=3).q)
+
+
+# --- Phase 2: q_init and external RNG -----------------------------------------------------------
+
+
+def test_q_init_fills_table_and_defines_unvisited():
+    agent = QLearningAgent(n_states=3, q_init=1.0)
+    assert np.all(agent.q == 1.0) and agent.q_init == 1.0
+    assert agent.is_unvisited(0)
+    agent.update(state=0, action=2, reward=-0.01, next_state=1, terminated=False)
+    assert not agent.is_unvisited(0) and agent.is_unvisited(1)
+    assert QLearningAgent(n_states=2).q_init == 0.0  # v1 default
+
+
+def test_optimistic_update_hand_computed():
+    agent = QLearningAgent(n_states=2, alpha=0.1, gamma=0.99, q_init=1.0)
+    # target = -0.01 + 0.99 * max Q[1] (= 1.0) = 0.98 ; Q[0,0] = 1 + 0.1 * (0.98 - 1) = 0.998
+    agent.update(state=0, action=0, reward=-0.01, next_state=1, terminated=False)
+    assert agent.q[0, 0] == pytest.approx(0.998)
+    # Tried action now looks worse than the untried ones (still 1.0): greedy moves on.
+    assert agent.greedy_action(0) != 0
+
+
+def test_external_rng_leaves_agent_rng_untouched(env4):
+    agent = QLearningAgent(env4.observation_space.n, seed=7)  # all-zero Q: every choice is a tie
+    before = agent.rng.bit_generator.state
+    other = np.random.default_rng(123)
+    for _ in range(20):
+        agent.act(0, epsilon=0.5, rng=other)
+    agent.greedy_path(env4, rng=other)
+    assert agent.rng.bit_generator.state == before
+
+
+def test_greedy_path_with_own_rng_is_deterministic(env4):
+    agent = QLearningAgent(env4.observation_space.n, seed=7)
+    a = agent.greedy_path(env4, rng=np.random.default_rng(5))
+    b = agent.greedy_path(env4, rng=np.random.default_rng(5))
+    assert a == b

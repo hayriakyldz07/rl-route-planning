@@ -36,7 +36,12 @@ class EpsilonSchedule:
 
 
 class QLearningAgent:
-    """Q-table of shape (n_states, n_actions), initialised to zero."""
+    """Q-table of shape (n_states, n_actions), every entry initialised to `q_init`.
+
+    q_init = 0 is the v1 behaviour. A value above any realistic return (e.g. 1.0 with a
+    +1 goal reward) is "optimistic initialisation": every untried action looks better than
+    the tried ones, so even greedy choices explore systematically.
+    """
 
     def __init__(
         self,
@@ -45,6 +50,7 @@ class QLearningAgent:
         alpha: float = 0.1,
         gamma: float = 0.99,
         seed: int | None = None,
+        q_init: float = 0.0,
     ):
         if not 0 < alpha <= 1:
             raise ValueError(f"alpha must be in (0, 1], got {alpha}")
@@ -54,24 +60,35 @@ class QLearningAgent:
         self.n_actions = n_actions
         self.alpha = alpha
         self.gamma = gamma
-        self.q = np.zeros((n_states, n_actions), dtype=np.float64)
+        self.q_init = float(q_init)
+        self.q = np.full((n_states, n_actions), self.q_init, dtype=np.float64)
         self.rng = np.random.default_rng(seed)
 
     # --- acting ------------------------------------------------------------------------------
 
-    def greedy_action(self, state: int) -> int:
-        """argmax_a Q[state, a]; ties are broken uniformly at random with the seeded RNG."""
+    def greedy_action(self, state: int, rng: np.random.Generator | None = None) -> int:
+        """argmax_a Q[state, a]; ties are broken uniformly at random.
+
+        `rng` defaults to the agent's own seeded RNG. Pass another generator to act
+        without consuming the agent's RNG (e.g. evaluation rollouts during training).
+        """
+        rng = self.rng if rng is None else rng
         row = self.q[state]
         best = np.flatnonzero(row == row.max())
         if len(best) == 1:
             return int(best[0])
-        return int(self.rng.choice(best))
+        return int(rng.choice(best))
 
-    def act(self, state: int, epsilon: float) -> int:
+    def act(self, state: int, epsilon: float, rng: np.random.Generator | None = None) -> int:
         """Epsilon-greedy: random action with probability epsilon, else greedy."""
-        if self.rng.random() < epsilon:
-            return int(self.rng.integers(self.n_actions))
-        return self.greedy_action(state)
+        rng = self.rng if rng is None else rng
+        if rng.random() < epsilon:
+            return int(rng.integers(self.n_actions))
+        return self.greedy_action(state, rng)
+
+    def is_unvisited(self, state: int) -> bool:
+        """True if no action of `state` was ever updated (its row still equals q_init)."""
+        return bool(np.all(self.q[state] == self.q_init))
 
     # --- learning ----------------------------------------------------------------------------
 
@@ -101,13 +118,14 @@ class QLearningAgent:
 
     # --- evaluation ----------------------------------------------------------------------------
 
-    def greedy_path(self, env: GridWorldEnv) -> list[Cell]:
+    def greedy_path(self, env: GridWorldEnv, rng: np.random.Generator | None = None) -> list[Cell]:
         """One rollout with epsilon=0 and no learning. Always ends within env.max_steps.
 
         Returns the visited cells including the start. The goal was reached iff
         path[-1] == env.grid_map.goal; the path length in steps is len(path) - 1.
+        With `rng` given, ties are broken with it and the agent's own RNG is untouched.
         """
-        return run_episode(env, self, epsilon=0.0, learn=False).trajectory
+        return run_episode(env, self, epsilon=0.0, learn=False, rng=rng).trajectory
 
 
 @dataclass
@@ -119,14 +137,21 @@ class EpisodeResult:
 
 
 def run_episode(
-    env: GridWorldEnv, agent: QLearningAgent, epsilon: float, learn: bool = True
+    env: GridWorldEnv,
+    agent: QLearningAgent,
+    epsilon: float,
+    learn: bool = True,
+    rng: np.random.Generator | None = None,
 ) -> EpisodeResult:
-    """Play one episode from reset() to terminated/truncated, optionally updating Q."""
+    """Play one episode from reset() to terminated/truncated, optionally updating Q.
+
+    `rng` (default: the agent's RNG) drives exploration and tie-breaking.
+    """
     state, info = env.reset()
     trajectory = [info["cell"]]
     total_reward = 0.0
     while True:
-        action = agent.act(state, epsilon)
+        action = agent.act(state, epsilon, rng)
         next_state, reward, terminated, truncated, info = env.step(action)
         if learn:
             agent.update(state, action, reward, next_state, terminated)
