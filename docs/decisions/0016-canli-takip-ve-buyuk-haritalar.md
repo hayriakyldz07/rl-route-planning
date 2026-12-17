@@ -35,3 +35,15 @@ Ayrıca 961 hücreli ısı haritasına yazılan sayılar okunamaz.
   - ajanın hangi bölgelerde takılıp kaldığı
 - Eski run'larda greedy eğrisi yoktur, dashboard o grafiği atlar.
 - Yeniden açma koşulu: run başına snapshot sayısı ya da harita boyutu (ör. Faz 4) dashboard'u yavaşlatırsa `episodes_frame` artımlı hesaplanır ve büyük Q'lar yalnızca seçilen snapshot için ayrıştırılır (ADR 0012 sonuç notu).
+
+## Uygulama notları (Faz 2, Adım 4)
+- **Görünüm seçimi:** Yol oynatma'da "Ziyaret yoğunluğu" / "Adım adım" radyo düğmesi vardır. Yörünge 300 adımı aşıyorsa ya da harita 15'ten büyükse varsayılan yoğunluktur. Canlı takip açıkken her zaman yoğunluk gösterilir.
+- **Yoğunluk görünümü:** Hücre rengi `log1p(giriş sayısı)` ile tek tonlu mavi skalada ölçeklenir. Log ölçek, başlangıç hücresinin yüzlerce girişinin geri kalanı silikleştirmesini önler. O snapshot'taki greedy yolun hücreleri turuncu çerçeveyle (`#f47230`) işaretlenir.
+- **Greedy grafiği:** Y ekseni log ölçektedir (erken snapshot'larda 3844, sonda 116). Hedefe varılamayan noktalar ayrı renk ve şekille çizilir, BFS uzunluğu etiketli yatay çizgidir. Altında "ilk kez X. episode'da optimal" metni çıkar. Faz 2 öncesi run'larda bu alanlar olmadığından grafik yerine açıklama gösterilir. Karşılaştır sekmesine de aynı metrik eklendi.
+- **Hız:** Canlı modda sayfa 2 sn'de bir yenilendiği için şekiller her seferinde yeniden çizilemez. İki önlem alındı:
+  1. Snapshot başına üretilen PNG'ler `session_state`'te (run, episode) anahtarıyla önbelleğe alınır (en fazla 64 adet). PNG çözünürlüğü `dpi = min(110, 1000 / genişlik)` ile sınırlandı.
+  2. `plots.py` hücreleri tek tek `Rectangle` yerine tek bir `PatchCollection` ile çizer. 31x31'de iki şekil 1.97 sn'den 0.33 sn'ye indi, görüntü aynı kaldı.
+- **Doğrulama:** `configs/maze-31x31.yaml` eğitilirken dashboard AppTest ile ~1 sn arayla yoklandı:
+  - Durum "Çalışıyor", episode 107 → 9803, canlı snapshot 0 → 9750 ilerledi.
+  - Hiç hata oluşmadı. Sayfa çizimi çoğunlukla ~0.7 sn sürdü (ilk çizim 3 sn).
+  - Eğitim bitince durum "Bitti 10000/10000", greedy 116 (= BFS), canlı takip yazısı kayboldu.

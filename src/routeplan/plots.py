@@ -13,6 +13,7 @@ import numpy as np
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
+from matplotlib.collections import PatchCollection
 from matplotlib.patches import Rectangle
 
 from routeplan.maps import ACTION_DELTAS, Cell, GridMap
@@ -145,12 +146,12 @@ def _grid_figure(grid_map: GridMap, extra_width: float = 0.0) -> tuple[Figure, A
     return fig, ax
 
 
-def _cell_patch(ax: Any, cell: Cell, color: Any) -> None:
-    r, c = cell
+def _draw_cells(ax: Any, cells: list[tuple[Cell, Any]]) -> None:
+    """Draw all cell squares as one collection (961 separate patches are slow on 31x31)."""
     size = 1 - CELL_GAP
-    ax.add_patch(
-        Rectangle((c - size / 2, r - size / 2), size, size, facecolor=color, edgecolor="none")
-    )
+    squares = [Rectangle((c - size / 2, r - size / 2), size, size) for (r, c), _ in cells]
+    ax.add_collection(PatchCollection(squares, facecolors=[color for _, color in cells],
+                                      edgecolors="none"))
 
 
 def _label(ax: Any, cell: Cell, text: str, corner: bool = False, color: str = INK) -> None:
@@ -175,15 +176,16 @@ def policy_arrows(
     """
     path_cells = {tuple(p) for p in (path or [])}
     fig, ax = _grid_figure(grid_map)
+    cells: list[tuple[Cell, Any]] = []
     xs, ys, us, vs, colors = [], [], [], [], []
     for r in range(grid_map.height):
         for c in range(grid_map.width):
             cell = (r, c)
             if cell in grid_map.walls:
-                _cell_patch(ax, cell, CELL_WALL)
+                cells.append((cell, CELL_WALL))
                 continue
             on_path = cell in path_cells
-            _cell_patch(ax, cell, CELL_PATH if on_path else CELL_FREE)
+            cells.append((cell, CELL_PATH if on_path else CELL_FREE))
             if cell == grid_map.goal:
                 _label(ax, cell, "G")
                 continue
@@ -199,6 +201,7 @@ def policy_arrows(
             us.append(dc * 0.5)
             vs.append(dr * 0.5)
             colors.append(INK if on_path else INK_2)
+    _draw_cells(ax, cells)
     if xs:
         ax.quiver(
             xs, ys, us, vs, color=colors, angles="xy", scale_units="xy", scale=1,
@@ -231,23 +234,25 @@ def q_heatmap(
     norm = Normalize(vmin=vmin, vmax=vmax)
 
     fig, ax = _grid_figure(grid_map, extra_width=0.9)
+    cells: list[tuple[Cell, Any]] = []
     for r in range(grid_map.height):
         for c in range(grid_map.width):
             cell = (r, c)
             if cell in grid_map.walls:
-                _cell_patch(ax, cell, CELL_WALL)
+                cells.append((cell, CELL_WALL))
             elif cell == grid_map.goal:
-                _cell_patch(ax, cell, CELL_FREE)
+                cells.append((cell, CELL_FREE))
                 _label(ax, cell, "G")
             else:
                 shade = float(norm(v[r, c]))
                 ink = SURFACE if shade > 0.55 else INK
-                _cell_patch(ax, cell, SEQ_BLUE(shade))
+                cells.append((cell, SEQ_BLUE(shade)))
                 if annotate:
                     ax.text(c, r, f"{v[r, c]:.2f}", ha="center", va="center",
                             fontsize=7 if grid_map.width > 4 else 9, color=ink)
                 if cell == grid_map.start:
                     _label(ax, cell, "S", corner=True, color=ink)
+    _draw_cells(ax, cells)
     cbar = fig.colorbar(ScalarMappable(norm=norm, cmap=SEQ_BLUE), ax=ax, shrink=0.8)
     cbar.outline.set_visible(False)
     cbar.ax.tick_params(colors=INK_2, labelsize=8, length=0)
