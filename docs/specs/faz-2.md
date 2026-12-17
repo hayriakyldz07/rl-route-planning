@@ -44,7 +44,7 @@ Tabular Q-learning'in **büyük haritalarda nasıl ölçeklendiğini** ve **keş
 |---|---|---|---|
 | 1 | Doküman | Ayrı dosya `docs/specs/faz-2.md`. `SPEC.md` buraya link verir | v1 kapanmış bir kayıt olarak kalır |
 | 2 | Labirentte döngü | Var. Mükemmel labirent üretilir, sonra ara duvarların `loop_ratio` kadarı kaldırılır | Tek yollu labirentte "en kısa yol" = "yol" olur. Kullanıcı daha az duvar istedi |
-| 3 | `loop_ratio` | Varsayılan **0.25**. Deneyde 0 / 0.25 / 0.5 karşılaştırılır | Duvar yoğunluğunun öğrenmeye etkisi ölçülerek görülür |
+| 3 | `loop_ratio` | Varsayılan **0.05**. Deneyde 0 / 0.05 / 0.25 karşılaştırılır | Duvar yoğunluğunun öğrenmeye etkisi ölçülerek görülür. İlk karar 0.25 idi (deneyde 0 / 0.25 / 0.5). Adım 2'deki ölçümde 0.25, 31x31'de en kısa yolu neredeyse düz çizgiye indirdi (ort. 63, Manhattan 60). Bu yüzden kullanıcı onayıyla 0.05'e düşürüldü (ort. 106). Bkz. ADR 0014 |
 | 4 | Kaldırılabilir duvar | Sadece iki koridoru ayıran **ara duvarlar**. Köşe direkleri `(tek, tek)` hiç kaldırılmaz | Labirent dokusu korunur. 0.5'te bile açık bir alana dönmez |
 | 5 | Üretim yeri | Ayrı CLI, `maps/` altına `.txt` yazar | env/train/dashboard değişmeden çalışır. Labirent gözle okunur. Config içinde üretim reddedildi |
 | 6 | Algoritma | Recursive backtracker (iteratif DFS, seed'li) | Uzun kıvrımlı koridorlar keşfi zorlaştırır. Anlatması kolay. Prim reddedildi (kısa çıkmazlar) |
@@ -79,7 +79,7 @@ src/routeplan/agent.py                    # q_init, SARSA güncellemesi, greedy_
 src/routeplan/train.py                    # yeni config anahtarları, snapshot'ta greedy, episode'da falls
 src/routeplan/plots.py, runlog.py         # q_init farkındalığı, uçurum rengi, büyük grid
 dashboard/app.py                          # canlı takip, yoğunluk görünümü, greedy–BFS eğrisi
-maps/maze-15x15-s1-l25.txt  maps/maze-31x31-s1-l25.txt  maps/cliff-4x12.txt
+maps/maze-15x15-s1-l05.txt  maps/maze-31x31-s1-l05.txt  maps/cliff-4x12.txt
 configs/maze-15x15.yaml  configs/maze-31x31.yaml  configs/cliff-q.yaml  configs/cliff-sarsa.yaml
 docs/experiments/scripts/scaling_sweep.py  docs/experiments/scripts/cliff_compare.py
 docs/learning/06-labirent-uretimi.md  07-kesif-ve-olcekleme.md  08-sarsa.md
@@ -88,14 +88,14 @@ tests/test_mazegen.py  test_cliff.py  test_sarsa.py  (+ mevcut testlere eklemele
 ```
 
 ### Labirent üretici (`mazegen.py`)
-- `generate_maze(size, seed, loop_ratio=0.25) -> list[str]`. Koşullar: `size` tek sayı ve ≥ 3, `0 ≤ loop_ratio ≤ 1`. Aksi hâlde `ValueError`.
+- `generate_maze(size, seed, loop_ratio=0.05) -> list[str]`. Koşullar: `size` tek sayı ve ≥ 3, `0 ≤ loop_ratio ≤ 1`. Aksi hâlde `ValueError`.
 - **Odalar** `(çift, çift)` hücrelerdir, her kenarda `(size+1)/2` tane. **Ara duvarlar** `(çift, tek)` ve `(tek, çift)` hücrelerdir. **Direkler** `(tek, tek)` hücrelerdir. Başlangıçta oda dışındaki her şey duvardır.
 - **DFS:** `(0,0)`'dan başlar, `numpy.random.default_rng(seed)` ile komşular karıştırılır. İteratif yığın kullanılır (31x31'de özyineleme derinliği sorun olmasın). Ziyaret edilmemiş komşu odaya geçerken aradaki duvar kaldırılır.
 - **Döngüler:** DFS'ten sonra kalan ara duvarlardan `round(loop_ratio · adet)` tanesi aynı RNG ile rastgele seçilip kaldırılır. Direklere dokunulmaz.
 - S = `(0,0)`, G = `(size−1, size−1)`. İkisi de odadır.
 - Çıktı `parse_map` ile doğrulanır (yol garantilidir, yine de kontrol edilir).
 - Aynı `(size, seed, loop_ratio)` her zaman aynı haritayı üretir.
-- CLI: `python -m routeplan.mazegen --size 15 --seed 1 [--loop-ratio 0.25] [--out-dir maps] [--force]`. Yazdığı dosya yolunu, BFS uzunluğunu, serbest hücre sayısını ve ASCII haritayı basar. Çıkış kodları: 0 başarılı, 2 hatalı argüman ya da var olan dosya.
+- CLI: `python -m routeplan.mazegen --size 15 --seed 1 [--loop-ratio 0.05] [--out-dir maps] [--force]`. Yazdığı dosya yolunu, BFS uzunluğunu, serbest hücre sayısını ve ASCII haritayı basar. Çıkış kodları: 0 başarılı, 2 hatalı argüman ya da var olan dosya.
 
 ### Harita ve env değişiklikleri (uçurum)
 - `VALID_CHARS`'a `~` eklenir. `GridMap.cliffs: frozenset[Cell]` (varsayılan boş).
@@ -120,7 +120,7 @@ tests/test_mazegen.py  test_cliff.py  test_sarsa.py  (+ mevcut testlere eklemele
 
 ### Config ve event değişiklikleri
 ```yaml
-map: maps/maze-15x15-s1-l25.txt
+map: maps/maze-15x15-s1-l05.txt
 seed: 42
 episodes: 3000            # ilk tahmin, ölçekleme deneyiyle ayarlanır
 algorithm: q_learning     # YENİ: q_learning | sarsa
@@ -151,7 +151,7 @@ snapshot_every: 75        # run başına ~40–50 snapshot olacak şekilde
 
 ### Deneyler
 - **Ölçekleme** (`scaling_sweep.py`):
-  - Boyut {15, 31} × `loop_ratio` {0, 0.25, 0.5} × `q_init` {0, 1.0}.
+  - Boyut {15, 31} × `loop_ratio` {0, 0.05, 0.25} × `q_init` {0, 1.0}.
   - Her kombinasyon için 5 labirent (maze seed 1–5) × 4 ajan seed'i (0–3). Labirentler geçici dizine üretilir, `maps/`'e yazılmaz.
   - Her run yeterince uzun bir eğitimle bir kez çalışır. Greedy her k episode'da kontrol edilir. Kaydedilenler:
     - **İlk optimal episode** ve **kalıcı optimal episode** (sonrasında hiç bozulmadığı ilk an)
@@ -179,7 +179,7 @@ snapshot_every: 75        # run başına ~40–50 snapshot olacak şekilde
 Her adımdan sonra: testler çalıştırılır, kod açıklanır, ADR/öğrenme notu yazılır, **kullanıcı onayı beklenir**.
 
 1. **Doküman iskeleti:** bu belge, `SPEC.md`'den link, Faz 2 ADR'leri (Decisions tablosundaki kararlar konuya göre gruplanır, 0013'ten itibaren).
-2. **Labirent üretici:** `mazegen.py`, `maps/maze-15x15-s1-l25.txt`, `maps/maze-31x31-s1-l25.txt`, `tests/test_mazegen.py`. Testler: determinizm, boyut ve argüman hataları, `loop_ratio` = 0'da tek yol (serbest hücre sayısı = 2·oda − 1), direklere dokunulmaması, S/G konumu, `parse_map` doğrulaması. Not: `06-labirent-uretimi.md`.
+2. **Labirent üretici:** `mazegen.py`, `maps/maze-15x15-s1-l05.txt`, `maps/maze-31x31-s1-l05.txt`, `tests/test_mazegen.py`. Testler: determinizm, boyut ve argüman hataları, `loop_ratio` = 0'da tek yol (serbest hücre sayısı = 2·oda − 1), direklere dokunulmaması, S/G konumu, `parse_map` doğrulaması. Not: `06-labirent-uretimi.md`.
 3. **`q_init` + snapshot'ta greedy:** `agent.py`, `train.py`, `plots.py`, `runlog.py` güncellemeleri. `configs/maze-15x15.yaml` ve `maze-31x31.yaml` (ilk tahmin). Testler: `q_init` başlangıcı, "güncellenmemiş" tanımı, snapshot'larda greedy alanları, **v1 config'leriyle `q_table.npy` birebir aynı** (regresyon), 15x15 e2e.
 4. **Dashboard:** canlı takip, ziyaret yoğunluğu, büyük grid ayarları, greedy–BFS grafiği, eski run uyumu. AppTest: canlı run, 15x15 run, eski formatlı run. 31x31 elle eğitilip canlı izlenir.
 5. **Ölçekleme deneyi:** `scaling_sweep.py`, deney günlüğü, config episode sayılarının ayarlanması ve 20 run ile doğrulanması. Not: `07-kesif-ve-olcekleme.md`.

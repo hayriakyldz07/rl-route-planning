@@ -10,7 +10,9 @@ v1'in haritaları elle çizildi (en büyüğü 8x8). Ölçeklemeyi ölçmek içi
 ## Seçenekler
 **Döngüler:**
 1. **Mükemmel labirent** (her iki hücre arasında tek yol). Reddedildi: "en kısa yolu bul" problemi "yolu bul"a dönüşür, ajan hiçbir zaman kısa ve uzun yol arasında seçim yapmaz.
-2. **Mükemmel labirent + duvar kaldırma (seçildi).** `loop_ratio` ile ayarlanır. Kullanıcı daha az duvar önerdi. Bu yüzden varsayılan 0.25 oldu (ilk öneri 0.1'di), deneyde 0 / 0.25 / 0.5 karşılaştırılır.
+2. **Mükemmel labirent + duvar kaldırma (seçildi).** `loop_ratio` ile ayarlanır. Varsayılan değer iki aşamada belirlendi:
+   - **İlk karar (SPEC turu):** İlk önerim 0.1 idi. Kullanıcı daha az duvar istedi, varsayılan **0.25** oldu, deneyde 0 / 0.25 / 0.5 karşılaştırılacaktı.
+   - **Düzeltme (Adım 2, ölçüm sonrası):** 5 labirentte ölçüldü. 0.25, 31x31'de en kısa yolu neredeyse düz çizgiye indiriyor (ortalama 63, Manhattan 60); 0.5'te tamamen düz. Sebep: `loop_ratio` bir oran; büyük haritada aynı oran çok daha fazla kısayol açar. Faz 2'nin amacı keşfin zorlaştığını görmek olduğu için bu, deneyi zayıflatırdı. Kullanıcı onayıyla varsayılan **0.05** oldu: 31x31'de ortalama 106 (düz mesafenin ~1.8 katı), 15x15'te 50. Döngü ve alternatif yol hâlâ var. Deneyde **0 / 0.05 / 0.25** karşılaştırılır. 0.25, "açık alan" uç durumu olarak deneyde kalır. Ölçüm tablosu: [06-labirent-uretimi.md](../learning/06-labirent-uretimi.md).
 
 **Algoritma:**
 1. **Recursive backtracker / DFS (seçildi).** Uzun, kıvrımlı koridorlar üretir; keşfi zorlaştırdığı için deney açısından ilginç. BFS'i bilen biri için anlaşılır.
@@ -30,7 +32,7 @@ v1'in haritaları elle çizildi (en büyüğü 8x8). Ölçeklemeyi ölçmek içi
 - **DFS:** `(0,0)`'dan başlar. Seed'li `numpy.random.default_rng(seed)` ile komşular karıştırılır. İteratif yığın kullanılır; özyineleme 31x31'de derinlik sınırına takılabilirdi.
 - **Döngüler:** DFS'ten sonra kalan ara duvarların `round(loop_ratio · adet)` tanesi kaldırılır. **Direkler hiç kaldırılmaz.** Böylece `loop_ratio = 1`'de bile harita açık bir alana dönmez, direkli bir ızgara olarak kalır.
 - **S ve G:** S = `(0,0)` (sol üst), G = `(N−1, N−1)` (sağ alt). İkisi de odadır.
-- **Dosya adı:** `maze-{N}x{N}-s{seed}-l{100·loop_ratio:02d}.txt`, örneğin `maze-15x15-s1-l25.txt`. Harita formatına yorum satırı eklemek yerine parametreler dosya adında kayıtlıdır.
+- **Dosya adı:** `maze-{N}x{N}-s{seed}-l{100·loop_ratio:02d}.txt`, örneğin `maze-15x15-s1-l05.txt`. Harita formatına yorum satırı eklemek yerine parametreler dosya adında kayıtlıdır.
 - **Üzerine yazma:** Aynı isimde dosya varsa `--force` verilmedikçe hata verilir (run dizinindeki kuralla aynı).
 
 ## Sonuçlar

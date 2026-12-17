@@ -9,3 +9,4 @@ Projede kullanılan RL kavramlarının Türkçe açıklamaları. Her not, ilgili
 | `03-epsilon-greedy.md` | Keşif/sömürü dengesi, ε takvimi | 5 (Ajan) |
 | `04-reward-design.md` | Ödül tasarımı ve neden en kısa yolu verdiği | 4 (Env) |
 | `05-bfs-baseline.md` | BFS ile doğruluk referansı | 3 (BFS) |
+| `06-labirent-uretimi.md` | DFS ile labirent üretimi, döngüler, `loop_ratio`'nun yol uzunluğuna etkisi | Faz 2 / 2 (Labirent) |
