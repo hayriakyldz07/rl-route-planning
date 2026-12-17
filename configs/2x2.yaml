@@ -1,0 +1,10 @@
+# 2x2 sanity check: no walls, BFS length 2.
+map: maps/2x2.txt
+seed: 42
+episodes: 50
+alpha: 0.1
+gamma: 0.99
+epsilon: {start: 1.0, end: 0.05, decay_fraction: 0.7}
+rewards: {goal: 1.0, step: -0.01, wall: -0.1}
+max_steps_factor: 4
+snapshot_every: 5
