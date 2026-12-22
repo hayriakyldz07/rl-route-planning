@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import yaml
@@ -158,6 +158,115 @@ class TrainResult:
     greedy_path: list[Cell]
 
 
+Emit = Callable[[dict[str, Any]], None]
+Progress = Callable[[int, int], None]
+
+
+@dataclass
+class TrainingSetup:
+    """Everything a training run needs, built and validated before anything is written."""
+
+    grid_map: GridMap
+    cfg: dict[str, Any]
+    env: GridWorldEnv
+    agent: QLearningAgent
+    schedule: EpsilonSchedule
+    bfs_length: int | None
+
+    @classmethod
+    def build(cls, grid_map: GridMap, cfg: dict[str, Any]) -> TrainingSetup:
+        """`cfg` must come from normalize_config. Raises ValueError for bad hyperparameters."""
+        env = GridWorldEnv(grid_map, rewards=cfg["rewards"],
+                           max_steps_factor=cfg["max_steps_factor"])
+        agent = QLearningAgent(
+            env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"],
+            seed=cfg["seed"], q_init=cfg["q_init"],
+        )
+        schedule = EpsilonSchedule(n_episodes=cfg["episodes"], **cfg["epsilon"])
+        return cls(grid_map, cfg, env, agent, schedule, shortest_path_length(grid_map))
+
+
+@dataclass
+class LoopResult:
+    setup: TrainingSetup
+    episode_events: list[dict[str, Any]]
+    greedy: list[Cell]  # final greedy rollout (agent's own RNG, as in v1)
+    started: float  # time.perf_counter() at the start of the loop
+
+    @property
+    def agent(self) -> QLearningAgent:
+        return self.setup.agent
+
+
+def train_loop(setup: TrainingSetup, emit: Emit | None = None,
+               progress: Progress | None = None) -> LoopResult:
+    """The training loop shared by the CLI (events go to a file) and the demo (kept in memory).
+
+    Emits run_start, one episode event per episode and a snapshot every `snapshot_every`
+    episodes (and at the last one). It writes nothing itself; `emit` decides where events go.
+    The RNG is consumed exactly as before the loop was extracted (regression tests).
+    `progress(done, total)` is called after every episode.
+    """
+    emit = emit or (lambda event: None)
+    grid_map, cfg, env, agent = setup.grid_map, setup.cfg, setup.env, setup.agent
+    # Separate RNG for the greedy rollouts at snapshots: measuring the policy must not
+    # consume the agent's RNG, or adding snapshots would change the training itself.
+    eval_rng = np.random.default_rng([cfg["seed"], 1])
+    n_episodes = cfg["episodes"]
+
+    started = time.perf_counter()
+    episode_events: list[dict[str, Any]] = []
+    emit(
+        {
+            "type": "run_start",
+            "config": cfg,
+            "map": grid_map.to_lines(),
+            "map_name": grid_map.name,
+            "height": grid_map.height,
+            "width": grid_map.width,
+            "bfs_length": setup.bfs_length,
+            "max_steps": env.max_steps,
+            "started_at": datetime.now().isoformat(timespec="seconds"),
+        }
+    )
+    ep = -1
+    try:
+        for ep in range(n_episodes):
+            epsilon = setup.schedule(ep)
+            result = run_episode(env, agent, epsilon, algorithm=cfg["algorithm"])
+            episode_event = {
+                "type": "episode",
+                "episode": ep,
+                "return": result.total_reward,
+                "steps": result.steps,
+                "epsilon": epsilon,
+                "success": result.success,
+                "falls": result.falls,
+            }
+            episode_events.append(episode_event)
+            emit(episode_event)
+            if ep % cfg["snapshot_every"] == 0 or ep == n_episodes - 1:
+                snap_greedy = agent.greedy_path(env, rng=eval_rng)
+                emit(
+                    {
+                        "type": "snapshot",
+                        "episode": ep,
+                        "trajectory": result.trajectory,
+                        "q": agent.q.copy(),  # a listener may keep it; training goes on
+                        "greedy_length": len(snap_greedy) - 1,
+                        "greedy_reached_goal": snap_greedy[-1] == grid_map.goal,
+                    }
+                )
+            if progress is not None:
+                progress(ep + 1, n_episodes)
+    except KeyboardInterrupt:
+        emit({"type": "run_aborted", "episode": ep})
+        raise
+
+    greedy = agent.greedy_path(env)
+    return LoopResult(setup, episode_events, greedy, started)
+
+
 def make_run_dir(config_name: str, run_dir: str | Path | None = None) -> Path:
     if run_dir is not None:
         run_dir = Path(run_dir)
@@ -180,81 +289,26 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
     # Validate everything before creating the run directory: a bad map or bad
     # hyperparameter must not leave an empty run behind.
     grid_map = load_map(resolve_map_path(cfg["map"], config_path))
-    bfs_length = shortest_path_length(grid_map)
-    env = GridWorldEnv(grid_map, rewards=cfg["rewards"], max_steps_factor=cfg["max_steps_factor"])
-    agent = QLearningAgent(
-        env.observation_space.n, env.action_space.n, cfg["alpha"], cfg["gamma"],
-        seed=cfg["seed"], q_init=cfg["q_init"],
-    )
-    # Separate RNG for the greedy rollouts at snapshots: measuring the policy must not
-    # consume the agent's RNG, or adding snapshots would change the training itself.
-    eval_rng = np.random.default_rng([cfg["seed"], 1])
-    n_episodes = cfg["episodes"]
-    schedule = EpsilonSchedule(n_episodes=n_episodes, **cfg["epsilon"])
+    setup = TrainingSetup.build(grid_map, cfg)
+    agent, bfs_length, n_episodes = setup.agent, setup.bfs_length, cfg["episodes"]
 
     run_dir = make_run_dir(config_path.stem, run_dir)
     (run_dir / "config.yaml").write_text(
         yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8"
     )
 
-    started = time.perf_counter()
-    returns, steps, successes, falls = [], [], [], []
-    episode_events: list[dict[str, Any]] = []
     with EventWriter(run_dir / "events.jsonl") as events:
-        events.write(
-            {
-                "type": "run_start",
-                "config": cfg,
-                "map": grid_map.to_lines(),
-                "map_name": grid_map.name,
-                "height": grid_map.height,
-                "width": grid_map.width,
-                "bfs_length": bfs_length,
-                "max_steps": env.max_steps,
-                "started_at": datetime.now().isoformat(timespec="seconds"),
-            }
-        )
-        ep = -1
-        try:
-            for ep in range(n_episodes):
-                epsilon = schedule(ep)
-                result = run_episode(env, agent, epsilon, algorithm=cfg["algorithm"])
-                returns.append(result.total_reward)
-                steps.append(result.steps)
-                successes.append(result.success)
-                falls.append(result.falls)
-                episode_event = {
-                    "type": "episode",
-                    "episode": ep,
-                    "return": result.total_reward,
-                    "steps": result.steps,
-                    "epsilon": epsilon,
-                    "success": result.success,
-                    "falls": result.falls,
-                }
-                episode_events.append(episode_event)
-                events.write(episode_event)
-                if ep % cfg["snapshot_every"] == 0 or ep == n_episodes - 1:
-                    snap_greedy = agent.greedy_path(env, rng=eval_rng)
-                    events.write(
-                        {
-                            "type": "snapshot",
-                            "episode": ep,
-                            "trajectory": result.trajectory,
-                            "q": agent.q,
-                            "greedy_length": len(snap_greedy) - 1,
-                            "greedy_reached_goal": snap_greedy[-1] == grid_map.goal,
-                        }
-                    )
-        except KeyboardInterrupt:
-            events.write({"type": "run_aborted", "episode": ep})
-            raise
+        loop = train_loop(setup, emit=events.write)
+        episode_events, greedy = loop.episode_events, loop.greedy
+        returns = [e["return"] for e in episode_events]
+        steps = [e["steps"] for e in episode_events]
+        successes = [e["success"] for e in episode_events]
+        falls = [e["falls"] for e in episode_events]
 
-        greedy = agent.greedy_path(env)
         reached = greedy[-1] == grid_map.goal
         greedy_length = len(greedy) - 1
         optimal = reached and greedy_length == bfs_length
-        duration = time.perf_counter() - started
+        duration = time.perf_counter() - loop.started
 
         last = slice(-100, None)
         metrics = {
@@ -268,7 +322,7 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
             "greedy_reached_goal": reached,
             "optimal": optimal,
             "greedy_path": greedy,
-            "final_epsilon": schedule(n_episodes - 1),
+            "final_epsilon": setup.schedule(n_episodes - 1),
             "success_rate_last_100": float(np.mean(successes[last])),
             "mean_steps_last_100": float(np.mean(steps[last])),
             "mean_return_last_100": float(np.mean(returns[last])),

@@ -1,6 +1,6 @@
 # rl-route-planning — Grid üzerinde Q-learning ile en kısa rota
 
-> **Durum:** Bu belge v1'in (Faz 1) tanımıdır ve tamamlandı (2026-12-17). Sonraki faz: [Faz 2 — Labirentler, ölçekleme ve keşif, canlı dashboard, SARSA](docs/specs/faz-2.md).
+> **Durum:** Bu belge v1'in (Faz 1) tanımıdır ve tamamlandı (2026-12-17). Sonraki fazlar: [Faz 2 — Labirentler, ölçekleme ve keşif, canlı dashboard, SARSA](docs/specs/faz-2.md) (tamamlandı), [Faz 3 — Sunum](docs/specs/faz-3-sunum.md).
 
 ## Goal
 Sabit bir grid haritasında başlangıçtan (S) hedefe (G) en kısa yolu bulmayı tabular Q-learning ile öğrenen bir ajan eğitmek. Ajan 2x2, 4x4 ve 8x8 boyutlarında, her boyut için ayrı ayrı eğitilecek. Eğitim bir Streamlit web arayüzünden canlı izlenebilecek. Projenin ikinci amacı, sahibinin RL'yi öğrenmesi: her karar ve kavram Türkçe olarak dokümante edilir.

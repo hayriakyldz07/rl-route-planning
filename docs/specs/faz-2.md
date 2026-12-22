@@ -3,6 +3,7 @@
 > v1'in devamıdır. v1'in tanımı [SPEC.md](../../SPEC.md) dosyasındadır ve değiştirilmez. Bu belgede yazmayan her şey v1'deki gibi kalır.
 > Kararlar 2026-12-17'de dört soru turunda kullanıcıyla birlikte alındı.
 > **Durum:** tamamlandı (2026-12-22). Üç başarı kriteri de sağlandı. Uygulamada ortaya çıkan farklar ADR'lerin "Uygulama notları" bölümlerinde: labirent config'leri 800 / 2000 episode ([ADR 0015](../decisions/0015-olcekleme-ve-kesif.md)), uçurum config'leri 5000 episode ve öngörü (b)'nin "kenar adımı" tanımı ([ADR 0017](../decisions/0017-sarsa-ve-ucurum.md)).
+> **Sonraki faz:** [Faz 3 — Sunum](faz-3-sunum.md). Faz 2'nin "Open questions" bölümündeki Faz 3–4 planı (rastgele hedef, DQN) ertelendi. Önce ders sunumu hazırlanıyor.
 
 ## Goal
 Tabular Q-learning'in **büyük haritalarda nasıl ölçeklendiğini** ve **keşif probleminin** nasıl büyüdüğünü ölçmek. Bunun için:
