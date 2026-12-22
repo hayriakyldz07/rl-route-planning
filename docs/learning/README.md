@@ -10,3 +10,4 @@ Projede kullanılan RL kavramlarının Türkçe açıklamaları. Her not, ilgili
 | `04-reward-design.md` | Ödül tasarımı ve neden en kısa yolu verdiği | 4 (Env) |
 | `05-bfs-baseline.md` | BFS ile doğruluk referansı | 3 (BFS) |
 | `06-labirent-uretimi.md` | DFS ile labirent üretimi, döngüler, `loop_ratio`'nun yol uzunluğuna etkisi | Faz 2 / 2 (Labirent) |
+| `07-kesif-ve-olcekleme.md` | Büyük haritada keşif ve bilgi yayılımı, iyimser başlangıcın (`q_init`) etkisi, ε takvimi ve "yeterli episode" | Faz 2 / 5 (Ölçekleme deneyi) |

@@ -54,6 +54,19 @@ Büyük labirentte ajan hedefe rastgele dolaşarak çok zor rastlar. Hedefe vara
 
   31x31'in `events.jsonl`'u 3.6 MB. Bu rakamlar config'lerdeki episode sayılarının yine çok cömert olduğunu gösteriyor. Asıl ayar Adım 5'teki deneyde yapılacak.
 
+## Uygulama notları (Faz 2, Adım 5)
+- **Script:** [`scaling_sweep.py`](../experiments/scripts/scaling_sweep.py). Labirentler `generate_maze` ile bellekte üretilir. Spec'teki "geçici dizin"e gerek kalmadı ve sonuç aynı: `maps/`'e bir şey yazılmıyor. Run dizini de yazılmıyor, bu yüzden tarama dashboard'da görünmez. 240 × ~5 MB `events.jsonl` yazmak istenmedi.
+- **Doğrulama modu:** ayrı bir mod yok. Aynı script `--sizes/--loop-ratios/--q-inits/--episodes` ile tek bir değeri 20 run'da sınar.
+- **Kesintiye dayanıklılık:** `--csv` ile her run bittiği anda bir satır yazılır. İlk tarama, VS Code penceresi yeniden yüklenince 160/240'ta kesildi ve sonuçlar kayboldu. Bu yüzden eklendi.
+- **Sonuç** ([deney günlüğü](../experiments/2026-12-22-olcekleme.md)): 240 run'ın 238'i sonda optimal. Keşif darboğaz değil, maliyeti yol uzunluğu belirliyor. `q_init = 1.0` 6 kombinasyonun 6'sında kalıcı optimali geciktirdi, ama 31x31 / 0.25'te 18/20'yi 20/20'ye çıkardı.
+- **Config kararı (2026-12-22, kullanıcı onayıyla):**
+  - `maze-15x15.yaml`: 3000 → **800** episode, `snapshot_every` 75 → 20
+  - `maze-31x31.yaml`: 10000 → **2000** episode, `snapshot_every` 250 → 50
+  - `q_init` 0 kaldı.
+
+  Her iki değer kendi ε takvimiyle 20/20 doğrulandı. Seed 42'de greedy == BFS (60, 116). Faz 2 başarı kriterleri #1 ve #2 sağlandı.
+- **"Open questions"daki endişe** (31x31 öğrenemezse) gerçekleşmedi.
+
 ## Sonuçlar
 - Dashboard "greedy yol uzunluğu – BFS" eğrisini çizebilir. Bu, öğrenmenin asıl göstergesidir.
 - `q_init` deneyde iyimser başlangıcın etkisini sayıyla gösterir. v1'in "örtük iyimserlik" gözlemi bilinçli bir parametreye dönüşür.
