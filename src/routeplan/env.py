@@ -18,11 +18,12 @@ class Rewards:
     goal: float = 1.0
     step: float = -0.01
     wall: float = -0.1
+    cliff: float = -1.0  # Phase 2; maps without '~' never use it
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, float] | None) -> Rewards:
         values = dict(values or {})
-        unknown = set(values) - {"goal", "step", "wall"}
+        unknown = set(values) - {"goal", "step", "wall", "cliff"}
         if unknown:
             raise ValueError(f"unknown reward keys: {sorted(unknown)}")
         return cls(**{k: float(v) for k, v in values.items()})
@@ -35,9 +36,11 @@ class GridWorldEnv(gym.Env):
     Actions:     0=up, 1=right, 2=down, 3=left  (Discrete(4))
     Step order:
       1. Blocked (wall or grid edge): stay in place, reward = rewards.wall.
-      2. Otherwise move. Reaching G: reward = rewards.goal, terminated = True.
-      3. Otherwise: reward = rewards.step.
-      4. If the step count reaches max_steps and G was not reached: truncated = True.
+      2. Cliff ('~'): reward = rewards.cliff, the agent is sent back to S,
+         info["fell"] = True; the episode goes on (terminated = False).
+      3. Otherwise move. Reaching G: reward = rewards.goal, terminated = True.
+      4. Otherwise: reward = rewards.step.
+      5. If the step count reaches max_steps and G was not reached: truncated = True.
     """
 
     metadata = {"render_modes": ["ansi"], "render_fps": 4}
@@ -100,9 +103,13 @@ class GridWorldEnv(gym.Env):
 
         target = self.grid_map.move(self._cell, int(action))
         hit_wall = target == self._cell
+        fell = target in self.grid_map.cliffs
         terminated = False
         if hit_wall:
             reward = self.rewards.wall
+        elif fell:
+            reward = self.rewards.cliff
+            self._cell = self.grid_map.start
         else:
             self._cell = target
             if target == self.grid_map.goal:
@@ -114,7 +121,7 @@ class GridWorldEnv(gym.Env):
         self._steps += 1
         truncated = not terminated and self._steps >= self.max_steps
         self._done = terminated or truncated
-        info = {"cell": self._cell, "hit_wall": hit_wall}
+        info = {"cell": self._cell, "hit_wall": hit_wall, "fell": fell}
         return self.cell_to_state(self._cell), float(reward), terminated, truncated, info
 
     def render(self) -> str | None:

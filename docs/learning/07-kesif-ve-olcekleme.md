@@ -86,4 +86,4 @@ Bu yüzden seçilen her değer **kendi** ε takvimiyle yeniden doğrulandı:
 - Büyük haritada pahalı olan **G'yi bulmak değil**, G'nin değerini **uzun bir yol boyunca geri yaymak**.
 - Ödül tasarımımız zaten örtük bir iyimserlik içeriyor. Ek iyimserlik (`q_init = 1.0`) yavaşlatıyor, ama çok yollu haritada yanlış kısa yolu kaçırma hatasını önlüyor.
 - Bir hiperparametrenin "yeterli" değeri, takvimi değiştiren her ayarla yeniden ölçülmeli.
-- **Sonraki adım:** SARSA ve uçurum (Faz 2 Adım 6, not 08). Keşfin kendisinin bir **maliyeti** olduğunda, yani her rastgele hamle uçuruma düşebiliyorsa, ne değişir?
+- **Sonraki not:** [08-sarsa](08-sarsa.md), SARSA ve uçurum. Keşfin kendisinin bir **maliyeti** olduğunda, yani her rastgele hamle uçuruma düşebiliyorsa, ne değişir?

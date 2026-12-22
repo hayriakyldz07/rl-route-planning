@@ -1,0 +1,15 @@
+# Phase 2: the classic cliff walk (Sutton & Barto, Example 6.6). Bottom row: S, 10 cliffs, G.
+# Constant epsilon 0.1 (start = end): with epsilon -> 0 the Q-learning / SARSA difference fades.
+# 5000 episodes: SARSA needs them to settle on the safe path in 20/20 seeds (500 gave 11/20).
+# Compared with cliff-q.yaml by docs/experiments/scripts/cliff_compare.py.
+map: maps/cliff-4x12.txt
+seed: 42
+episodes: 5000
+algorithm: sarsa
+alpha: 0.1
+gamma: 0.99
+q_init: 0.0
+epsilon: {start: 0.1, end: 0.1, decay_fraction: 1.0}
+rewards: {goal: 1.0, step: -0.01, wall: -0.1, cliff: -1.0}
+max_steps_factor: 4
+snapshot_every: 100

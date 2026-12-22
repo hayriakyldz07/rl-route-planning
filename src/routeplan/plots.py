@@ -28,6 +28,8 @@ SERIES_FAINT = "#b6d5f8"  # raw per-episode values behind the moving average
 CELL_FREE = "#f1f1f1"
 CELL_PATH = "#cce3fd"
 CELL_WALL = "#474747"
+CELL_CLIFF = "#f9c9ca"  # light red: danger, distinct from the blue data ramp
+CLIFF_INK = "#a3262a"  # the '~' mark on a cliff cell
 SURFACE = "#ffffff"
 # Sequential one-hue ramp (light = low, dark = high) for magnitudes.
 SEQ_BLUE = LinearSegmentedColormap.from_list(
@@ -80,10 +82,12 @@ def learning_curve(
     bfs_length: int | None = None,
     window: int | None = None,
     title: str | None = None,
+    show_falls: bool = False,
 ) -> Figure:
-    """Three stacked panels sharing the episode axis: return, steps, epsilon.
+    """Stacked panels sharing the episode axis: return, steps, (falls,) epsilon.
 
     `episodes` are the "episode" events (episode, return, steps, epsilon, ...).
+    `show_falls` adds a cliff-falls panel (maps with '~'; old events count as 0 falls).
     Each measure gets its own y-axis (they have unrelated scales); raw values are
     drawn faint, their moving average solid.
     """
@@ -93,13 +97,13 @@ def learning_curve(
     eps = [e["epsilon"] for e in episodes]
     window = window or default_window(len(episodes))
 
-    fig = _new_figure(7.0, 6.2)
-    axes = fig.subplots(3, 1, sharex=True)
-    panels = [
-        (axes[0], returns, "Return", True),
-        (axes[1], steps, "Steps", True),
-        (axes[2], eps, "Epsilon (ε)", False),
-    ]
+    names = [("Return", returns, True), ("Steps", steps, True)]
+    if show_falls:
+        names.append(("Cliff falls", [e.get("falls", 0) for e in episodes], True))
+    names.append(("Epsilon (ε)", eps, False))
+    fig = _new_figure(7.0, 2.07 * len(names))
+    axes = fig.subplots(len(names), 1, sharex=True)
+    panels = [(ax, values, label, smooth) for ax, (label, values, smooth) in zip(axes, names)]
     for ax, values, label, smooth in panels:
         _style_axes(ax)
         ax.set_ylabel(label)
@@ -119,8 +123,8 @@ def learning_curve(
             xytext=(-4, 4), textcoords="offset points",
             ha="right", va="bottom", color=INK_2, fontsize=8,
         )
-    axes[2].set_ylim(0, 1.05)
-    axes[2].set_xlabel("Episode")
+    axes[-1].set_ylim(0, 1.05)
+    axes[-1].set_xlabel("Episode")
     axes[0].set_title(
         (f"{title}  ·  " if title else "")
         + f"faint: per episode, solid: moving average ({window} ep.)",
@@ -184,6 +188,10 @@ def policy_arrows(
             if cell in grid_map.walls:
                 cells.append((cell, CELL_WALL))
                 continue
+            if cell in grid_map.cliffs:
+                cells.append((cell, CELL_CLIFF))
+                _label(ax, cell, "~", color=CLIFF_INK)
+                continue
             on_path = cell in path_cells
             cells.append((cell, CELL_PATH if on_path else CELL_FREE))
             if cell == grid_map.goal:
@@ -214,9 +222,12 @@ def policy_arrows(
 
 
 def max_q_grid(grid_map: GridMap, q: np.ndarray) -> np.ndarray:
-    """max_a Q[s,a] reshaped to (H, W); walls and the goal are NaN (no value to show)."""
+    """max_a Q[s,a] reshaped to (H, W); walls, cliffs and the goal are NaN (no value to show).
+
+    The agent never stands on a cliff (it is sent back to S), so a cliff's Q-row is never used.
+    """
     v = q.max(axis=1).reshape(grid_map.height, grid_map.width).astype(np.float64)
-    for r, c in grid_map.walls:
+    for r, c in grid_map.walls | grid_map.cliffs:
         v[r, c] = np.nan
     v[grid_map.goal] = np.nan  # terminal: never updated, its value is 0 by definition
     return v
@@ -240,6 +251,9 @@ def q_heatmap(
             cell = (r, c)
             if cell in grid_map.walls:
                 cells.append((cell, CELL_WALL))
+            elif cell in grid_map.cliffs:
+                cells.append((cell, CELL_CLIFF))
+                _label(ax, cell, "~", color=CLIFF_INK)
             elif cell == grid_map.goal:
                 cells.append((cell, CELL_FREE))
                 _label(ax, cell, "G")
@@ -288,7 +302,8 @@ def write_run_plots(
     greedy = f"{steps} steps" if reached else f"goal not reached in {steps} steps"
     policy_title = f"{grid_map.name}  ·  greedy: {greedy}, BFS: {bfs_length}  ·  {verdict}"
     return [
-        save_figure(learning_curve(episodes, bfs_length, title=grid_map.name),
+        save_figure(learning_curve(episodes, bfs_length, title=grid_map.name,
+                                   show_falls=bool(grid_map.cliffs)),
                     run_dir / PLOT_FILES[0]),
         save_figure(policy_arrows(grid_map, q, greedy_path, title=policy_title, q_init=q_init),
                     run_dir / PLOT_FILES[1]),

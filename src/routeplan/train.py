@@ -24,7 +24,7 @@ from typing import Any
 import numpy as np
 import yaml
 
-from routeplan.agent import EpsilonSchedule, QLearningAgent, run_episode
+from routeplan.agent import ALGORITHMS, EpsilonSchedule, QLearningAgent, run_episode
 from routeplan.bfs import shortest_path_length
 from routeplan.env import GridWorldEnv
 from routeplan.events import EventWriter
@@ -34,11 +34,12 @@ from routeplan.plots import write_run_plots
 DEFAULT_CONFIG: dict[str, Any] = {
     "seed": 42,
     "episodes": 2000,
+    "algorithm": "q_learning",
     "alpha": 0.1,
     "gamma": 0.99,
     "q_init": 0.0,
     "epsilon": {"start": 1.0, "end": 0.05, "decay_fraction": 0.7},
-    "rewards": {"goal": 1.0, "step": -0.01, "wall": -0.1},
+    "rewards": {"goal": 1.0, "step": -0.01, "wall": -0.1, "cliff": -1.0},
     "max_steps_factor": 4,
     "snapshot_every": 50,
 }
@@ -86,6 +87,10 @@ def normalize_config(raw: dict[str, Any], source: str = "config") -> dict[str, A
     if not isinstance(cfg["q_init"], (int, float)) or isinstance(cfg["q_init"], bool):
         raise ConfigError(f"{source}: 'q_init' must be a number, got {cfg['q_init']!r}")
     cfg["q_init"] = float(cfg["q_init"])
+    if cfg["algorithm"] not in ALGORITHMS:
+        raise ConfigError(
+            f"{source}: 'algorithm' must be one of {list(ALGORITHMS)}, got {cfg['algorithm']!r}"
+        )
     return cfg
 
 
@@ -109,7 +114,7 @@ def resolve_map_path(map_path: str, config_path: Path | None = None) -> Path:
 
 
 def policy_ascii(grid_map: GridMap, q: np.ndarray, q_init: float = 0.0) -> str:
-    """Greedy action per free cell as ^ > v <; '#' wall, 'G' goal, '?' never updated.
+    """Greedy action per free cell as ^ > v <; '#' wall, '~' cliff, 'G' goal, '?' never updated.
 
     "Never updated" means the cell's Q-row still equals q_init everywhere.
     """
@@ -120,6 +125,8 @@ def policy_ascii(grid_map: GridMap, q: np.ndarray, q_init: float = 0.0) -> str:
             cell = (r, c)
             if cell in grid_map.walls:
                 row.append("#")
+            elif cell in grid_map.cliffs:
+                row.append("~")
             elif cell == grid_map.goal:
                 row.append("G")
             else:
@@ -191,7 +198,7 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
     )
 
     started = time.perf_counter()
-    returns, steps, successes = [], [], []
+    returns, steps, successes, falls = [], [], [], []
     episode_events: list[dict[str, Any]] = []
     with EventWriter(run_dir / "events.jsonl") as events:
         events.write(
@@ -211,10 +218,11 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
         try:
             for ep in range(n_episodes):
                 epsilon = schedule(ep)
-                result = run_episode(env, agent, epsilon)
+                result = run_episode(env, agent, epsilon, algorithm=cfg["algorithm"])
                 returns.append(result.total_reward)
                 steps.append(result.steps)
                 successes.append(result.success)
+                falls.append(result.falls)
                 episode_event = {
                     "type": "episode",
                     "episode": ep,
@@ -222,6 +230,7 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
                     "steps": result.steps,
                     "epsilon": epsilon,
                     "success": result.success,
+                    "falls": result.falls,
                 }
                 episode_events.append(episode_event)
                 events.write(episode_event)
@@ -252,6 +261,7 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
             "map": grid_map.name,
             "episodes": n_episodes,
             "seed": cfg["seed"],
+            "algorithm": cfg["algorithm"],
             "q_init": cfg["q_init"],
             "bfs_length": bfs_length,
             "greedy_length": greedy_length,
@@ -262,6 +272,8 @@ def run_training(config_path: str | Path, run_dir: str | Path | None = None) -> 
             "success_rate_last_100": float(np.mean(successes[last])),
             "mean_steps_last_100": float(np.mean(steps[last])),
             "mean_return_last_100": float(np.mean(returns[last])),
+            "falls_total": int(np.sum(falls)),
+            "mean_falls_last_100": float(np.mean(falls[last])),
             "duration_s": round(duration, 3),
         }
         agent.save(run_dir / "q_table.npy")
@@ -291,10 +303,13 @@ def summary_text(result: TrainResult) -> str:
     greedy = m["greedy_length"] if m["greedy_reached_goal"] else f"{m['greedy_length']} (goal not reached)"
     return "\n".join(
         [
-            f"Map {m['map']} | episodes {m['episodes']} | seed {m['seed']} | {m['duration_s']:.2f}s",
+            f"Map {m['map']} | {m['algorithm']} | episodes {m['episodes']} | seed {m['seed']} "
+            f"| {m['duration_s']:.2f}s",
             f"BFS shortest path: {m['bfs_length']} | greedy path: {greedy} | {verdict}",
             f"Last 100 episodes: success {m['success_rate_last_100']:.0%}, "
-            f"mean steps {m['mean_steps_last_100']:.1f}, mean return {m['mean_return_last_100']:.3f}",
+            f"mean steps {m['mean_steps_last_100']:.1f}, mean return {m['mean_return_last_100']:.3f}"
+            + (f", mean falls {m['mean_falls_last_100']:.2f} (total {m['falls_total']})"
+               if result.grid_map.cliffs else ""),
             "",
             "Policy (greedy action per cell):",
             policy_ascii(result.grid_map, result.q, result.metrics["q_init"]),
@@ -307,7 +322,8 @@ def summary_text(result: TrainResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m routeplan.train", description="Train a tabular Q-learning agent."
+        prog="python -m routeplan.train",
+        description="Train a tabular Q-learning (or SARSA) agent."
     )
     parser.add_argument("--config", required=True, help="YAML config, e.g. configs/4x4.yaml")
     parser.add_argument("--run-dir", help="output directory (must not exist)")

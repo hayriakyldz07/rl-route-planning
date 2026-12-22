@@ -72,4 +72,4 @@ Büyük labirentte ajan hedefe rastgele dolaşarak çok zor rastlar. Hedefe vara
 - `q_init` deneyde iyimser başlangıcın etkisini sayıyla gösterir. v1'in "örtük iyimserlik" gözlemi bilinçli bir parametreye dönüşür.
 - Eski run'larda yeni alanlar yoktur. Okuyucular bunu tolere eder.
 - Yeniden açma koşulu: 31x31 `q_init` ile de öğrenemezse sonuç olduğu gibi yazılır ve kullanıcıyla birlikte karar verilir (Faz 2 "Open questions").
-- Ayrıntılı açıklama: `docs/learning/07-kesif-ve-olcekleme.md` (Faz 2, Adım 5).
+- Ayrıntılı açıklama: [07-kesif-ve-olcekleme.md](../learning/07-kesif-ve-olcekleme.md).

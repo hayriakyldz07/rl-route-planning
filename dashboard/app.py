@@ -63,10 +63,12 @@ def get_log(path: Path) -> RunLog:
 
 
 def episodes_frame(log: RunLog) -> pd.DataFrame:
-    df = pd.DataFrame(log.episodes, columns=["episode", "return", "steps", "epsilon", "success"])
+    df = pd.DataFrame(log.episodes,
+                      columns=["episode", "return", "steps", "epsilon", "success", "falls"])
     window = default_window(log.total_episodes or len(df))
     df["success"] = df["success"].astype(float)
-    for col in ("return", "steps", "success"):
+    df["falls"] = df["falls"].fillna(0).astype(float)  # runs before Phase 2 step 6 have no falls
+    for col in ("return", "steps", "success", "falls"):
         df[f"{col}_ma"] = moving_average(df[col].to_numpy(), window)
     return df
 
@@ -208,6 +210,8 @@ def trajectory_html(log: RunLog, trajectory: list[list[int]], step: int) -> str:
             bg, fg, text = plots.CELL_FREE, plots.INK, ""
             if cell in m.walls:
                 bg = plots.CELL_WALL
+            elif cell in m.cliffs:
+                bg, fg, text = plots.CELL_CLIFF, plots.CLIFF_INK, "<b>~</b>"
             elif cell in visited:
                 bg = plots.CELL_PATH
                 if visited[cell] > 1 and size >= 28:
@@ -239,13 +243,15 @@ def density_html(log: RunLog, trajectory: list[list[int]], greedy: list) -> str:
             bg, fg, text, extra = plots.CELL_FREE, plots.INK, "", ""
             if cell in m.walls:
                 bg = plots.CELL_WALL
+            elif cell in m.cliffs:
+                bg, fg, text = plots.CELL_CLIFF, plots.CLIFF_INK, "<b>~</b>"
             elif cell in counts:
                 shade = math.log1p(counts[cell]) / top if top else 1.0
                 bg = to_hex(plots.SEQ_BLUE(shade))
                 fg = "#ffffff" if shade > 0.55 else plots.INK
                 if size >= 28:
                     text = str(counts[cell])
-            if cell in on_greedy and cell not in m.walls:
+            if cell in on_greedy and cell not in m.walls and cell not in m.cliffs:
                 extra = f"box-shadow:inset 0 0 0 {ring}px {GREEDY_MARK};"
             if cell == m.start:
                 text = "<b>S</b>"
@@ -303,6 +309,12 @@ def metrics_tab(log: RunLog) -> None:
                       width="stretch")
     right.altair_chart(series_chart(df, "epsilon", "Epsilon (ε)", raw=False),
                        width="stretch")
+    if log.grid_map.cliffs:
+        algorithm = log.start["config"].get("algorithm", "q_learning")
+        st.markdown(f"**Uçuruma düşme** ({algorithm}): her düşüş `rewards.cliff` cezası "
+                    f"ve S'ye dönüş demek. Toplam {int(df['falls'].sum())} düşüş.")
+        left.altair_chart(series_chart(df, "falls", "Düşme sayısı", fmt=".2f"),
+                          width="stretch")
 
 
 def snapshot_picker(log: RunLog, key: str, follow: bool) -> dict | None:
@@ -334,8 +346,9 @@ def replay_tab(log: RunLog, follow: bool) -> None:
     ep = log.episode(snap["episode"])
     if ep is not None:
         result = "hedefe vardı ✅" if ep["success"] else "süre doldu ❌"
+        fell = f" · uçuruma {ep['falls']} kez düştü" if ep.get("falls") else ""
         st.markdown(f"**Episode {ep['episode']}** · ε = {ep['epsilon']:.3f} · "
-                    f"{ep['steps']} adım · return {ep['return']:.2f} · {result} "
+                    f"{ep['steps']} adım · return {ep['return']:.2f} · {result}{fell} "
                     f"· BFS: {log.bfs_length}")
 
     if follow:
@@ -356,7 +369,8 @@ def replay_tab(log: RunLog, follow: bool) -> None:
         return
 
     st.caption("Bu, eğitim sırasındaki davranıştır (ε olasılıkla rastgele hamle). "
-               "Aynı hücrede kalış = duvara/sınıra çarpma. '3×' = hücreye o ana kadar 3 kez girildi.")
+               "Aynı hücrede kalış = duvara/sınıra çarpma. '3×' = hücreye o ana kadar 3 kez girildi."
+               + (" S'ye ani sıçrama = uçuruma düşüş." if log.grid_map.cliffs else ""))
     n_steps = len(traj) - 1
     c1, c2, c3 = st.columns([4, 1, 1])
     step = c1.slider("Adım", 0, n_steps, n_steps, key=f"step_{log.name}_{snap['episode']}") \
@@ -400,7 +414,7 @@ def q_tab(log: RunLog, follow: bool) -> None:
     rows = []
     for r in range(m.height):
         for c in range(m.width):
-            if (r, c) in m.walls or (r, c) == m.goal:
+            if (r, c) in m.walls or (r, c) in m.cliffs or (r, c) == m.goal:
                 continue
             values = q[r * m.width + c]
             rows.append({"durum": r * m.width + c, "hücre": f"({r},{c})",
@@ -408,7 +422,7 @@ def q_tab(log: RunLog, follow: bool) -> None:
                          "greedy": "?" if np.all(values == log.q_init)
                          else ACTION_NAMES[int(np.argmax(values))]})
     table = pd.DataFrame(rows).set_index("durum")
-    st.markdown("**Q-table** (duvarlar ve hedef hariç; satırdaki en yüksek değer kalın)")
+    st.markdown("**Q-table** (duvarlar, uçurumlar ve hedef hariç; satırdaki en yüksek değer kalın)")
     st.dataframe(
         table.style.format("{:.3f}", subset=list(ACTION_NAMES))
         .highlight_max(axis=1, subset=list(ACTION_NAMES), props="font-weight: bold;"),
@@ -422,6 +436,7 @@ METRICS = {
     "Adım (ortalama)": ("steps_ma", ".1f"),
     "Başarı oranı (ortalama)": ("success_ma", ".0%"),
     "Epsilon": ("epsilon", ".3f"),
+    "Düşme sayısı (ortalama)": ("falls_ma", ".2f"),
     GREEDY_METRIC: ("greedy", "d"),
 }
 
@@ -472,6 +487,7 @@ def compare_tab(logs: list[RunLog]) -> None:
     st.dataframe(pd.DataFrame([{
         "run": log.name,
         "durum": STATUS_TEXT[log.status()],
+        "algoritma": log.start["config"].get("algorithm", "q_learning"),
         "episode": len(log.episodes),
         "BFS": log.bfs_length,
         "greedy": log.end["greedy_length"] if log.end else None,

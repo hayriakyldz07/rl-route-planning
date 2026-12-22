@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rl-route-planning"
-version = "0.1.0"
-description = "Tabular Q-learning agent that learns shortest paths on fixed grid maps"
+version = "0.2.0"
+description = "Tabular Q-learning and SARSA agents that learn shortest paths on grid maps and mazes"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

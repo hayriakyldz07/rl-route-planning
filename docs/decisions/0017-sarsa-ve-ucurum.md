@@ -37,9 +37,19 @@ Bizim haritalarda duvara çarpmanın cezası hafif (−0.1, ajan yerinde kalır)
   - (b) SARSA'nın greedy yolu daha uzun ve uçuruma bitişik sıradan geçmez.
   - (c) Eğitim boyunca SARSA'nın ortalama return'ü daha yüksek, düşme sayısı daha az.
 
+## Uygulama notları (Faz 2, Adım 6)
+- **Uçurum ve `move`:** `GridMap.move` uçurum hücresini engel saymaz, yani ajan oraya fiziksel olarak adım atabilir. Düşmeyi env yönetir. `GridMap.neighbors` ise uçurumu atlar. BFS ve `parse_map`'in yol kontrolü `neighbors` kullandığı için uçurumdan geçmez. S'den G'ye yalnızca uçurumdan geçen bir yol varsa hata mesajı "that avoids the cliffs" der.
+- **Düşme sonrası `info["cell"]` S'dir.** Trajektoride ajan uçurum kenarından S'ye "sıçrar". Dashboard'un adım adım görünümü bunu bir açıklamayla belirtir.
+- **SARSA kod yolu:** `run_episode(..., algorithm="sarsa")`. Q-learning yolu RNG'yi v1'deki sırayla tüketmeye devam ediyor. v1 regresyon testi geçiyor. Greedy rollout (ε = 0, öğrenme yok) iki algoritmada da aynı yörüngeyi verir.
+- **`algorithm` hâlâ `QLearningAgent` sınıfında.** İki yöntem aynı Q-table'ı, aynı ε-greedy seçimini ve aynı kaydetmeyi paylaşıyor. Ayrı bir sınıf yalnızca isim değiştirirdi. Sınıf adı geriye uyum için korundu.
+- **(b)'nin ölçülebilir tanımı:** "uçuruma bitişik sıradan geçmez" yerine "**kenar adımı yok**". Kenar adımı, iki ucu da uçuruma bitişik olan adımdır. Güvenli yol da G'ye inmek zorunda ve G son uçurumun yanında. Yol bir hücre önce inerse bitişik bir hücreye dokunur ama kenar boyunca yürümez.
+- **Episode sayısı 500 değil 5000** ([deney günlüğü](../experiments/2026-12-22-ucurum-sarsa.md)). 500'de (a) ve (c) 20/20 sağlandı, (b) 11/20 kaldı: SARSA'nın 15 adımlık yolları 9 seed'de kenarda 1–4 adım yürüyordu. (b) 2000'de 17/20, 5000'de 20/20 oldu, 10000'de de 20/20. α = 0.5 denendi ve reddedildi: Q-learning 3 seed'de BFS yolunu kaybetti, SARSA'nın greedy politikası bazı seed'lerde döngüye girdi.
+- **Sonuç:** üç öngörü de 20/20 sağlandı. Faz 2 başarı kriteri #3 tamam. Seed 42'de `evaluate` SARSA run'ı için 1 dönüyor, bu beklenen sonuç.
+- **Eski run'lar:** `falls` alanı yoksa dashboard 0 kabul eder. `algorithm` yoksa `q_learning` varsayılır. Eski config'lerde `rewards.cliff` yoksa `Rewards` varsayılanı (−1) kullanılır, uçurumsuz haritada da hiç kullanılmaz.
+
 ## Sonuçlar
 - Uçurumsuz haritalarda hiçbir şey değişmez (`cliffs` boş, `falls` = 0).
 - Uçurum deneyinde `train` "NOT OPTIMAL" uyarısı verebilir, `evaluate` 1 dönebilir. SARSA için bu **beklenen** sonuçtur. CLI'ların davranışı bilerek değiştirilmedi, çünkü onların ölçütü hâlâ BFS.
 - Dashboard'a düşme sayısı grafiği ve uçurum hücrelerinin ayrı rengi eklenir.
 - Off-policy / on-policy ayrımı Faz 4'te önemli hâle gelecek: DQN off-policy bir yöntemdir ve replay buffer bu özelliğe dayanır.
-- Ayrıntılı açıklama: `docs/learning/08-sarsa.md` (Faz 2, Adım 6).
+- Ayrıntılı açıklama: [08-sarsa.md](../learning/08-sarsa.md).

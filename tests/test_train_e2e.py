@@ -56,7 +56,8 @@ def test_event_stream_structure(tmp_path, config_dir):
 
     episodes = [e for e in events if e["type"] == "episode"]
     assert [e["episode"] for e in episodes] == list(range(n))
-    assert set(episodes[0]) == {"type", "episode", "return", "steps", "epsilon", "success"}
+    assert set(episodes[0]) == {"type", "episode", "return", "steps", "epsilon", "success", "falls"}
+    assert all(e["falls"] == 0 for e in episodes)  # no cliffs on this map
     assert episodes[0]["epsilon"] == 1.0
 
     snapshots = [e for e in events if e["type"] == "snapshot"]

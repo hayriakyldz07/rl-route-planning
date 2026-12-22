@@ -175,7 +175,12 @@ def test_old_run_without_greedy_fields(app_path, trained_runs, tmp_path, monkeyp
         if event["type"] == "snapshot":  # v1 snapshots had no greedy fields (run_end always did)
             event.pop("greedy_length")
             event.pop("greedy_reached_goal")
-        event.get("config", {}).pop("q_init", None)
+        if event["type"] == "episode":
+            event.pop("falls")  # added in Phase 2 step 6
+        config = event.get("config", {})
+        config.pop("q_init", None)
+        config.pop("algorithm", None)
+        config.get("rewards", {}).pop("cliff", None)
         out.append(json.dumps(event))
     (old / "events.jsonl").write_text("\n".join(out) + "\n", encoding="utf-8")
 
@@ -184,6 +189,8 @@ def test_old_run_without_greedy_fields(app_path, trained_runs, tmp_path, monkeyp
     at.selectbox(key="cmp_metric").set_value("Greedy yol uzunluğu (snapshot'larda)").run()
     assert not at.exception
     assert any("greedy ölçümü Faz 2 run'larında var" in i.value for i in at.info)
+    at.selectbox(key="cmp_metric").set_value("Düşme sayısı (ortalama)").run()
+    assert not at.exception  # missing falls read as 0
 
 
 def test_compare_greedy_metric(app_path, trained_runs, monkeypatch):
@@ -192,3 +199,42 @@ def test_compare_greedy_metric(app_path, trained_runs, monkeypatch):
     at.selectbox(key="cmp_metric").set_value("Greedy yol uzunluğu (snapshot'larda)").run()
     at.checkbox(key="cmp_norm").check().run()
     assert not at.exception
+
+
+@pytest.fixture(scope="module")
+def cliff_runs(tmp_path_factory):
+    """Short Q-learning and SARSA runs on the cliff map."""
+    from pathlib import Path
+
+    import yaml
+
+    root = Path(__file__).resolve().parent.parent
+    tmp = tmp_path_factory.mktemp("cliff")
+    runs = tmp / "runs"
+    for i, algorithm in enumerate(("q_learning", "sarsa")):
+        cfg = tmp / f"{algorithm}.yaml"
+        cfg.write_text(yaml.safe_dump({
+            "map": str(root / "maps" / "cliff-4x12.txt"), "algorithm": algorithm,
+            "episodes": 300, "snapshot_every": 50,
+            "epsilon": {"start": 0.1, "end": 0.1, "decay_fraction": 1.0},
+        }), encoding="utf-8")
+        run_training(cfg, runs / f"20261222-10000{i}_{algorithm}")
+    return runs
+
+
+def test_cliff_run_shows_cliffs_and_falls(app_path, cliff_runs, monkeypatch):
+    at = start_app(app_path, cliff_runs, monkeypatch)
+    assert at.selectbox(key="primary").value == "20261222-100001_sarsa"
+    assert any("Uçuruma düşme" in m.value and "sarsa" in m.value for m in at.markdown)
+    assert "~" in "".join(h.proto.body for h in at.get("html"))  # cliff cells in the grid view
+
+    at.radio(key="view_20261222-100001_sarsa").set_value("Adım adım").run()
+    assert not at.exception
+    assert "uçuruma düşüş" in captions(at)
+
+    at.multiselect(key="compare").set_value(
+        ["20261222-100000_q_learning", "20261222-100001_sarsa"]).run()
+    at.selectbox(key="cmp_metric").set_value("Düşme sayısı (ortalama)").run()
+    assert not at.exception
+    algorithms = set(at.dataframe[-1].value["algoritma"])
+    assert algorithms == {"q_learning", "sarsa"}
