@@ -137,3 +137,55 @@ def test_cell_size_grows_for_the_projector():
     assert demo.cell_px(demo.make_maze(9, 0.05, 1)) == 56
     assert demo.cell_px(demo.make_maze(15, 0.05, 1)) == 42
     assert demo.cell_px(demo.make_maze(31, 0.05, 1)) == 20
+
+
+# --- static figures ----------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def small_run():
+    return demo.train_in_memory(demo.make_maze(9, 0.05, 1), demo.DEMO_EPISODES[(9, 0.05)])
+
+
+def test_path_caption_matches_the_page(small_run):
+    first, last = small_run.snapshots[0], small_run.snapshots[-1]
+    assert demo.path_caption(last, small_run.bfs_length) == f"ep {small_run.episodes} · 28 adım"
+    assert demo.path_caption(first, small_run.bfs_length) == "ep 1 · G'ye varamıyor"
+
+
+def test_draw_grid_outlines_exactly_the_path(small_run):
+    from matplotlib.collections import PatchCollection
+
+    last = small_run.snapshots[-1]
+    norm = demo.value_norm(small_run.snapshots, small_run.grid_map, small_run.q_init)
+    fig = demo.value_frame_figure(small_run.grid_map, last.q, last.path, norm, title="t")
+    ax = fig.axes[0]
+    fills, outlines = [c for c in ax.collections if isinstance(c, PatchCollection)]
+    assert len(fills.get_paths()) == small_run.grid_map.n_cells
+    assert len(outlines.get_paths()) == len(set(last.path))
+    assert {t.get_text() for t in ax.texts} == {"S", "G"}
+    # without Q: a plain map, no outlines
+    fig = demo.value_frame_figure(small_run.grid_map, None, None)
+    assert len([c for c in fig.axes[0].collections if isinstance(c, PatchCollection)]) == 1
+
+
+def test_film_strip_figure_has_one_titled_panel_per_frame(small_run):
+    frames = demo.film_frames(small_run.snapshots, small_run.bfs_length)
+    norm = demo.value_norm(small_run.snapshots, small_run.grid_map, small_run.q_init)
+    fig = demo.film_strip_figure(small_run, frames, norm, ncols=4)
+    titled = [ax for ax in fig.axes if ax.get_title(loc="left")]
+    assert len(titled) == len(frames)
+    assert titled[0].get_title(loc="left").startswith(frames[0].label)
+    assert len(fig.axes) % 4 == 0  # unused cells of the last row stay empty
+
+
+def test_save_gif_writes_one_frame_per_snapshot(small_run, tmp_path):
+    from PIL import Image
+
+    norm = demo.value_norm(small_run.snapshots, small_run.grid_map, small_run.q_init)
+    path = demo.save_gif(small_run, norm, tmp_path / "run.gif", ms=100, hold_ms=1000,
+                         width_in=2.0)
+    with Image.open(path) as gif:
+        assert gif.n_frames == len(small_run.snapshots)
+        gif.seek(gif.n_frames - 1)
+        assert gif.info["duration"] == 1000

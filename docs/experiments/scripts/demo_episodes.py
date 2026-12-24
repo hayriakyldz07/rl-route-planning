@@ -71,25 +71,21 @@ def run_job(job: Job) -> Result:
 
 
 def choose(successes: dict[int, int], n_runs: int) -> tuple[int | None, int | None]:
-    """(smallest safe candidate, chosen value with margin); None if no candidate is safe."""
+    """(smallest safe candidate, chosen value with margin); None if no candidate is safe.
+
+    Safe = 20/20 and the next candidate is 20/20 too; the chosen value is that next one.
+    The first version asked every larger candidate to be 20/20, but on 31x31 / loop 0.25 a
+    few long trainings miss by 4 steps on one maze (two almost equal routes, the scaling
+    experiment's finding 5). That is not a budget failure, more episodes do not fix it.
+    """
     cands = sorted(successes)
-    safe = None
-    for i, c in enumerate(cands):
-        if all(successes[d] == n_runs for d in cands[i:]):
-            safe = c
-            break
-    if safe is None:
-        return None, None
-    i = cands.index(safe)
-    return safe, cands[min(i + 1, len(cands) - 1)]
+    for c, nxt in zip(cands, cands[1:]):
+        if successes[c] == n_runs and successes[nxt] == n_runs:
+            return c, nxt
+    return None, None
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--csv", help="write every run to this CSV file")
-    parser.add_argument("--workers", type=int, default=os.cpu_count())
-    args = parser.parse_args(argv)
-
+def sweep(workers: int | None) -> list[Result]:
     jobs = [Job(size, loop, eps, m, a)
             for size in SIZES for loop in LOOPS.values() for eps in CANDIDATES[size]
             for m in MAZE_SEEDS for a in AGENT_SEEDS]
@@ -97,15 +93,33 @@ def main(argv: list[str] | None = None) -> None:
     jobs.sort(key=lambda j: -j.size * j.size * j.episodes)
     started = time.perf_counter()
     results: list[Result] = []
-    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+    with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(run_job, job) for job in jobs]
         for i, fut in enumerate(as_completed(futures), 1):
             results.append(fut.result())
             if i % 100 == 0:
                 print(f"  {i}/{len(jobs)} runs ({time.perf_counter() - started:.0f} s)", flush=True)
     print(f"{len(results)} runs in {time.perf_counter() - started:.0f} s\n")
+    return results
 
-    if args.csv:
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--csv", help="write every run to this CSV file")
+    parser.add_argument("--workers", type=int, default=os.cpu_count())
+    parser.add_argument("--from-csv", help="summarize an earlier --csv instead of training")
+    args = parser.parse_args(argv)
+
+    if args.from_csv:
+        with open(args.from_csv, newline="", encoding="utf-8") as f:
+            results = [Result(int(r["size"]), float(r["loop_ratio"]), int(r["episodes"]),
+                              int(r["maze_seed"]), int(r["agent_seed"]), int(r["bfs_length"]),
+                              int(r["greedy_length"]), r["optimal"] == "True",
+                              float(r["duration_s"])) for r in csv.DictReader(f)]
+    else:
+        results = sweep(args.workers)
+
+    if args.csv and not args.from_csv:
         with open(args.csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(asdict(results[0])))
             writer.writeheader()

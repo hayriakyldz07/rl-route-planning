@@ -2,7 +2,14 @@
 
 > Faz 2'nin devamıdır ([faz-2.md](faz-2.md)). Bu belgede yazmayan her şey v1 ([SPEC.md](../../SPEC.md)) ve Faz 2'deki gibi kalır.
 > Kararlar 2026-12-22'de dört soru turunda kullanıcıyla birlikte alındı. Sunum 1 haftadan az sonra yapılacak ve iki konuşmacı sunacak.
-> **Durum:** uygulanıyor. Adım 1 (doküman) ve Adım 2 (ortak çekirdek) tamamlandı.
+> **Durum:** tamamlandı (2026-12-24), paket sürümü 0.3.0. Dört başarı kriteri de sağlandı: demo episode tablosunun her hücresi 20/20 ([demo günlüğü](../experiments/2026-12-22-demo-episodes.md)); karşılaştırma tablosu ve günlüğü ([karşılaştırma günlüğü](../experiments/2026-12-24-algoritma-karsilastirma.md)); `dashboard/app.py` değişmedi ve 264 test geçiyor; [rapor](../rapor.md), [görseller ve 16 slaytlık `sunum.pptx`](../sunum/README.md) 7 maddeyi karşılıyor.
+> Uygulamadaki farklar:
+> - Karar #17'deki öngörü yanlış çıktı: SARSA 31×31'de 20 run'ın 7'sinde çöktü. Bu, sunumun ana bulgusu oldu (karar #17'ye eklenen not).
+> - Uçurumun Q-learning/SARSA satırları eski günlükten alınmadı, yeniden çalıştırıldı (sonuç birebir aynı).
+> - Slayt sayısı ~12 yerine 16: çöküş için iki slayt ve demonun yedek slaytı eklendi.
+> - Demo sayfası 1366×768 ekranda 31×31 ızgarayı 44 px taşırıyor; tarayıcı yakınlaştırması %80–90 önerilir ([ADR 0018](../decisions/0018-canli-demo-sayfasi.md)).
+>
+> Açık kalanlar: Sutton ve Barto 2018 Örnek 6.6'nın sayfa numarasının kitaptan kontrolü, iki konuşmacının provası.
 
 ## Goal
 15 dakikalık ders sunumu için şunlar hazırlanır:
@@ -65,10 +72,10 @@ Değerlendirme tablosu (100 puan):
 | 11 | Bellekte eğitim | `train_loop(grid_map, cfg, emit)` ortak çekirdeği. CLI olayları dosyaya, demo listeye yazar | Tek kod yolu: demodaki ajan CLI'daki ajanın ta kendisi. Kopya döngü ve geçici dizine yazma reddedildi |
 | 12 | ADR 0008 istisnası | Sadece demo sayfası eğitim yapar: bellekte, `runs/`'a yazmadan, sabit ajan seed'i 42 ile. `app.py` salt-okunur kalır | Sunum ihtiyacı. ADR 0018 ile kayda geçer |
 | 13 | Seed'ler | Labirent seed'i 🎲 ile rastgele seçilir (1–9999). Ekranda "Labirent #N" yazar, elle de girilebilir. Ajan seed'i sabit 42 | Prova edilen bir labirent sunumda aynen tekrarlanabilir |
-| 14 | Optimal çıkmazsa | Sonuç dürüstçe gösterilir (❌) ve "Daha uzun eğit (2× episode)" butonu çıkar | Başarısızlığı gizlemek yerine anlatılabilir bir an olur |
+| 14 | Optimal çıkmazsa | İki hata türü ayrılır (`DemoRun.outcome`). **Döngü** (G'ye varamıyor) → ❌ ve "Daha uzun eğit (2× episode)" butonu. **Uzun yol** (G'ye varıyor ama BFS'ten uzun) → ⚠️ ve "neredeyse eşit iki yol" açıklaması, buton yok | Başarısızlığı gizlemek yerine anlatılabilir bir an olur. **Adım 4'te değişti:** demo episode taraması "uzun yol" hatasının daha uzun eğitimle düzelmediğini gösterdi |
 | 15 | Grid kodu | Demo kendi HTML grid fonksiyonlarını `routeplan.demo`'da, `GridMap` üzerinden yazar | `app.py`'deki fonksiyonlar `RunLog`'a bağlı ve dosya import edilince sayfa ayarı yapıyor. `app.py`'ye dokunmamak için ~40 satırlık tekrar kabul edildi |
 | 16 | Hücre boyutu (demo) | `clamp(640 / N, 18, 56)` px, büyük yazı tipi | Projeksiyon için daha büyük görünüm. Dashboard'da 480 px |
-| 17 | Karşılaştırma | Script + rapor, sayfada yok. 15x15 ve 31x31 (loop 0.05; 5 labirent × 4 seed; 800/2000 ep) + uçurum. Uçurumun Q/SARSA satırları mevcut deneyden alınır, rastgele ajan yeni ölçülür | Kullanıcı tercihi. Beklenen bulgu: labirentte Q ≈ SARSA (ε 0.05'e iniyor), uçurumda belirgin fark |
+| 17 | Karşılaştırma | Script + rapor, sayfada yok. 15x15 ve 31x31 (loop 0.05; 5 labirent × 4 seed; 800/2000 ep) + uçurum. Uçurumun Q/SARSA satırları mevcut deneyden alınır, rastgele ajan yeni ölçülür | Kullanıcı tercihi. Beklenen bulgu: labirentte Q ≈ SARSA (ε 0.05'e iniyor), uçurumda belirgin fark. **Sonuç (Adım 5):** uçurum satırları yeniden çalıştırıldı, sayılar birebir aynı çıktı. Labirent öngörüsü yanlış çıktı: 31x31'de SARSA 7/20 run'da çöküyor ([günlük](../experiments/2026-12-24-algoritma-karsilastirma.md)). **Karar (2026-12-24):** çöküş, rapor ve sunumda "Sonuçlar ve tartışma"nın ana bulgularından biri olur. Uçurum slaytının yanına "aynı özellik, ters sonuç" slaytı eklenir |
 | 18 | Metrikler | Başarı (greedy G'ye varıyor, run oranı), greedy/BFS oranı, kalıcı optimal episode (medyan/en kötü), son 100 ep. ort. return, düşme/episode (uçurum), adım/run | Prompt'taki liste ve Faz 2 ölçüleri. Rastgele ajan için episode başarı oranı ve başarılı episode'larda adım/BFS |
 | 19 | Ön işleme savunması | **Dürüst eşleme tablosu**: eksik/hatalı veri → `parse_map` reddi; kodlama → durum = r·W+c; ölçek → ödüller [−1, +1] aralığında *tasarlandı*; özellik seçimi → durum sadece konum (hedef sabit); ε takvimi → keşif planı. Her satırda "tabularda neden etkisiz, DQN'de neden kritik" notu | "Ödülleri ölçekledik" demek yanlış olurdu. Tabular Q'da ödülü bir sabitle çarpmak politikayı değiştirmez |
 | 20 | Veri seti savunması | Harita seti tablosu (kaynak, boyut, serbest hücre, BFS), toplanan (s, a, r, s') geçiş sayıları. Referanslar: Sutton & Barto 2018 Ör. 6.6, Watkins 1989, Rummery & Niranjan 1994, recursive backtracker | RL'de veri sabit bir tablo değil, ajanın deneyimidir. Rapor bunu açıkça yazar |
@@ -194,11 +201,11 @@ Grafikler dataviz ilkeleriyle çizilir: tek ton skala, sabit kategorik renkler.
 - **`docs/sunum/sunum.pptx`:** prompt'taki 15 dakikalık akış tablosuna göre ~12 slayt. Konuşmacı notlarında K1/K2 ayrımı var. Demo slaytında yedek GIF bulunur.
 
 ## Edge cases
-- Seçili episode sayısıyla optimal çıkmazsa → ❌ ve gerçek sayılar gösterilir, "Daha uzun eğit (2×)" sunulur.
-- Greedy yol G'ye varmazsa (döngü) → "hedefe varamıyor (döngü, `max_steps` adımda kesildi)" yazar. Yol çizimi döngüyü gösterir.
+- Greedy yol G'ye varmazsa (döngü) → "❌ Ajan hedefe varamıyor" ve "`max_steps` adımda kesildi" uyarısı çıkar, "Daha uzun eğit (2×)" sunulur. Yol çizimi döngüyü gösterir.
+- Greedy yol G'ye varıyor ama BFS'ten uzunsa → "⚠️ Ajan X adım · BFS Y adım" ve "neredeyse eşit iki yol" açıklaması çıkar. Buton gösterilmez, çünkü daha uzun eğitim bunu düzeltmez.
 - Eğitimden sonra kontroller değişirse → eski sonuç gizlenir, yeniden eğitim gerekir.
 - Animasyon oynarken bir butona basılırsa → Streamlit sayfayı yeniden çalıştırır, döngü kesilir. Hata çıkmaz.
-- Henüz ortam yoksa → yer tutucu metin gösterilir, ▶ pasif olur.
+- Sayfa ilk açıldığında → Labirent #1 (15×15, Az döngü) eğitilmemiş hâliyle gösterilir. Labirent, (boyut, döngü, labirent no) üçlüsünün saf bir fonksiyonudur, yani "henüz ortam yok" durumu oluşmaz.
 - Bir evre yaşanmamışsa (ör. 9x9'da döngü yoksa) → o kare atlanır. 3 kareden az kalırsa eşit aralıkla tamamlanır.
 - Bütün karelerde Q aynıysa (vmin == vmax) → skala `vmin + 1e-12` ile korunur (`q_heatmap`'teki gibi).
 - Demo `runs/`'a, `maps/`'e ya da çalışma dizinine hiçbir şey yazmaz. Bu testle doğrulanır.
@@ -260,6 +267,7 @@ Her adımdan sonra: `pytest -q` çalıştırılır, yapılan iş açıklanır, A
 - **Prova:** iki konuşmacı 15 dakikalık akışı slaytlar ve canlı demoyla bir kez baştan sona çalar. Demo bozulursa GIF yedeği kullanılır.
 
 ## Open questions
-- **31x31 "Tek yol" süresi:** Gereken episode sayısıyla eğitim ~10 sn'yi aşarsa ne yapılacağına 3. adımda kullanıcıyla birlikte karar verilir: seçenek sunumda kaldırılabilir ya da bekleme kabul edilebilir.
-- **Referansların tam künyeleri:** yayın yeri ve sayfa bilgileri 7. adımda kullanıcıyla birlikte kontrol edilir.
+- ~~**31x31 "Tek yol" süresi**~~ **Kapandı (Adım 3):** 4000 episode gerekiyor ve tek run 7.4 sn sürüyor, eşiğin altında. Seçenek kalıyor ([demo episode günlüğü](../experiments/2026-12-22-demo-episodes.md)).
+- ~~**"4 adım uzun" sonucu**~~ **Kapandı (Adım 4):** sayfa iki hata türünü ayırıyor (karar #14).
+- **Referansların tam künyeleri:** yayın yeri ve sayfa bilgileri 7. adımda kullanıcıyla birlikte kontrol edilir. *Adım 7:* [rapor.md](../rapor.md) kaynakçası yazıldı. Rummery ve Niranjan (TR 166) ile Moore (1959) web'de doğrulandı. Sutton ve Barto'daki Örnek 6.6'nın sayfa numarası (s. 132) yalnızca ikincil kaynaklarla doğrulandı; diğer künyeler bilinen standart künyeler. Kullanıcının kontrolü bekleniyor.
 - **Sonraki faz (ertelendi):** Expected SARSA, ε/α/γ oyun alanı, genelleme sınırı demosu, DQN.

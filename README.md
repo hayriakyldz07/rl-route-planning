@@ -1,12 +1,12 @@
 # rl-route-planning
 
-> **EN:** Tabular Q-learning and SARSA agents that learn the shortest path from S to G on grid maps (2x2 to 8x8) and generated mazes (15x15, 31x31). Every result is checked against the exact BFS shortest path. Phase 2 adds a maze generator, a scaling / exploration experiment (optimistic initialisation) and the classic cliff walk comparing on-policy SARSA with off-policy Q-learning. Training writes a JSON-lines event log; a read-only Streamlit dashboard follows a run live, replays episodes and shows the Q-table. Python 3.11+, numpy, gymnasium, matplotlib, streamlit. Docs are in Turkish.
+> **EN:** Tabular Q-learning and SARSA agents that learn the shortest path from S to G on grid maps (2x2 to 8x8) and generated mazes (15x15, 31x31). Every result is checked against the exact BFS shortest path. Phase 2 adds a maze generator, a scaling / exploration experiment (optimistic initialisation) and the classic cliff walk comparing on-policy SARSA with off-policy Q-learning. Phase 3 prepares a 15-minute course presentation: a live demo page that generates a random maze, trains in memory and animates how values spread from G to S; a 20-run comparison of a random agent, Q-learning and SARSA (main finding: SARSA collapses in 7 of 20 runs on 31x31 mazes, because its on-policy values cannot see a distant goal while exploring); a report and a slide deck. Training writes a JSON-lines event log; a read-only Streamlit dashboard follows a run live, replays episodes and shows the Q-table. Python 3.11+, numpy, gymnasium, matplotlib, streamlit. Docs are in Turkish.
 >
 > ```powershell
 > pip install -e .[dev]
 > python -m routeplan.train --config configs/8x8.yaml
 > python -m routeplan.evaluate --run runs/<id>      # exit 0 = optimal
-> streamlit run dashboard/app.py
+> streamlit run dashboard/app.py                     # sidebar menu: 🎬 Demo
 > ```
 
 Grid haritalarında ve labirentlerde başlangıçtan (**S**) hedefe (**G**) en kısa yolu **tabular Q-learning** (ve SARSA) ile öğrenen bir ajan. Ajanın bulduğu yol, BFS ile hesaplanan gerçek en kısa yolla birebir karşılaştırılır. Proje aynı zamanda bir RL öğrenme çalışmasıdır. Her kararın gerekçesi, her kavramın açıklaması ve her deneyin sonucu Türkçe olarak [docs/](docs/) altında bulunur.
@@ -49,6 +49,23 @@ Bu tablo seed 42 ile alındı. Sonuç tek bir seed'e bağlı değil: 20 farklı 
 
 ![](docs/images/maze-31x31-policy.png)
 </details>
+
+### Faz 3: algoritma karşılaştırması ve sunum
+Her ayar 20 run: labirentlerde 5 labirent × 4 seed, uçurumda 20 seed. Rastgele ajan (alt sınır) ve BFS (üst sınır) model değil, referanstır.
+
+| Ölçü | Rastgele ajan | Q-learning | SARSA | BFS |
+|---|---|---|---|---|
+| 15×15: greedy yol = BFS | politika yok | **20/20** | 18/20 | 20/20 |
+| 31×31: greedy yol = BFS | politika yok | **20/20** | 12/20 (7 run çöktü) | 20/20 |
+| 31×31: son 100 episode'da hedefe varma | %0 | %100 | %65 | – |
+| Uçurum: düşme / episode | 18.3 | 0.352 | **0.066** | – |
+
+- **Ana bulgu:** "Labirentte Q-learning ≈ SARSA" tahmini yanlış çıktı. SARSA, keşifli politikasının değerini öğrenir. Uzun labirentte rastgele yürüyüş yüzlerce adım sürdüğü için γ = 0.99 ile hedefin değeri neredeyse silinir, ajan S'nin yanında bir döngüye girer ve G'den bir daha veri gelmez. Çöküşün görüldüğü iki labirentte (8 run) temel ayarla SARSA 1/8 başarılı; γ = 0.999 ya da daha erken düşen ε ile 8/8. Uçurumda aynı özellik SARSA'yı kazandırıyor. ([deney](docs/experiments/2026-12-24-algoritma-karsilastirma.md))
+- **Değer dalgası:** demo labirentlerinde ajanın G'ye ilk ulaştığı yol 45 run'ın 45'inde zaten en kısa yoldu. Değer G'den S'ye yayılıyor, yol bir anda ortaya çıkıyor. ([deney](docs/experiments/2026-12-22-demo-episodes.md))
+
+![31x31 labirentte SARSA'nın çöküşü: başarı oranı %97'den %0'a düşüyor, Q-learning %100'de kalıyor](docs/sunum/img/sarsa-cokus.png)
+
+Sunum malzemesi: [rapor](docs/rapor.md) (değerlendirme tablosunun 7 maddesine göre), [slaytlar ve görseller](docs/sunum/README.md) (`docs/sunum/sunum.pptx`, 16 slayt, konuşmacı notlarıyla).
 
 ## Kurulum (Windows / PowerShell)
 Python 3.11 veya üstü gerekir.
@@ -124,6 +141,17 @@ Tarayıcıda http://localhost:8501 açılır. Dashboard salt-okunurdur: `runs/` 
 
 > **Canlı takip** (kenar çubuğu, varsayılan açık): seçili run eğitilirken Yol oynatma ve Q sekmeleri her yenilemede en son snapshot'ı gösterir. Görünüm, ziyaret yoğunluğu ve greedy yoldur. 8x8 ve altındaki haritalarda eğitim bir saniyenin altında bittiği için izlenecek bir şey kalmaz. Öğrenme süreci snapshot'lara kaydedilir ve sonradan izlenir ([ADR 0012](docs/decisions/0012-dashboard.md), [ADR 0016](docs/decisions/0016-canli-takip-ve-buyuk-haritalar.md)).
 
+### 4. Canlı demo sayfası
+```powershell
+streamlit run dashboard/app.py     # kenar çubuğundaki sayfa menüsünden: 🎬 Demo
+```
+Sunum için hazırlanan sayfa. Akış: boyut (9 / 15 / 31) ve döngü (Tek yol / Az döngü / Çok döngü) seçilir → **🎲 Ortam oluştur** rastgele bir labirent üretir (ekranda "Labirent #N" ve BFS uzunluğu) → **▶ En kısa rotayı bul** ajanı eğitir → animasyon, öğrenmenin evrelerini gösteren film şeridi ve "Ajan X adım · BFS Y adım".
+
+- Bu, dashboard'da eğitim yapan **tek** yerdir. Eğitim bellekte yapılır, `runs/` altına hiçbir şey yazılmaz. CLI ile aynı eğitim kodu (`train_loop`) kullanılır ([ADR 0018](docs/decisions/0018-canli-demo-sayfasi.md)).
+- Episode sayıları her (boyut, döngü) seçeneği için 20/20 optimal verecek şekilde ölçüldü ([deney](docs/experiments/2026-12-22-demo-episodes.md)). Eğitim süresi: 9×9 ~0.2 sn, 15×15 ~1 sn, 31×31 4–8 sn.
+- Labirent numarası "Labirent no" alanından elle girilebilir. Provada denenen labirent sunumda aynen tekrarlanır (ajan seed'i sabit, 42).
+- Projeksiyonda tarayıcıyı tam ekran açın (F11). 1366×768 gibi alçak ekranlarda 31×31 ızgara için yakınlaştırmayı %80–90'a indirin.
+
 ### Config
 ```yaml
 map: maps/4x4.txt            # ASCII harita: S başlangıç, G hedef, # duvar, . boş, ~ uçurum
@@ -157,13 +185,16 @@ src/routeplan/
   agent.py        QLearningAgent (Q-learning ve SARSA güncellemesi), EpsilonSchedule
   mazegen.py      labirent üretici CLI'ı (DFS + döngüler)
   events.py       events.jsonl yazma / artımlı okuma
-  train.py        eğitim CLI'ı
+  train.py        eğitim CLI'ı ve ortak eğitim çekirdeği (train_loop)
   plots.py        öğrenme eğrisi, politika okları, Q ısı haritası
   evaluate.py     değerlendirme CLI'ı
   runlog.py       dashboard için run okuma ve durum tespiti
+  demo.py         demo: labirent, bellekte eğitim, evreler, HTML ızgara, sunum figürleri (Streamlit'siz)
 dashboard/app.py  Streamlit dashboard
-tests/            pytest (env, ajan, SARSA, uçurum, labirent, eğitim uçtan uca, dashboard AppTest dahil)
+dashboard/pages/  🎬 Demo sayfası
+tests/            pytest (env, ajan, SARSA, uçurum, labirent, eğitim uçtan uca, demo, dashboard AppTest dahil)
 docs/             ADR'ler, öğrenme notları, deney günlüğü ve deney scriptleri
+docs/sunum/       slaytlar, slayt ve görsel üretim scriptleri, görseller (img/)
 runs/             eğitim çıktıları (git'e girmez)
 ```
 
@@ -173,6 +204,9 @@ runs/             eğitim çıktıları (git'e girmez)
 |---|---|
 | [SPEC.md](SPEC.md) | v1'in (Faz 1) tam tanımı: hedef, kapsam, kararlar, tasarım, uygulama adımları |
 | [docs/specs/faz-2.md](docs/specs/faz-2.md) | **Faz 2 (tamamlandı, 2026-12-22):** labirentler, ölçekleme ve keşif, canlı dashboard, SARSA |
+| [docs/specs/faz-3-sunum.md](docs/specs/faz-3-sunum.md) | **Faz 3 (tamamlandı, 2026-12-24):** canlı demo, algoritma karşılaştırması, rapor, slaytlar |
+| [docs/rapor.md](docs/rapor.md) | Sunum raporu: değerlendirme tablosunun 7 maddesi, kanıtlar ve konuşma metni |
+| [docs/sunum/](docs/sunum/README.md) | Slaytlar (`sunum.pptx`) ve görseller; nasıl yeniden üretildikleri |
 | [docs/learning/](docs/learning/) | **Buradan başlayın.** RL kavramlarının Türkçe açıklamaları |
 | [docs/decisions/](docs/decisions/) | ADR'ler: her kararın bağlamı, seçenekleri ve sonuçları |
 | [docs/experiments/](docs/experiments/) | Deney günlüğü: config, komut, sonuç, yorum |
@@ -186,6 +220,7 @@ runs/             eğitim çıktıları (git'e girmez)
 6. [Labirent üretimi](docs/learning/06-labirent-uretimi.md): DFS ile labirent ve döngüler (Faz 2)
 7. [Keşif ve ölçekleme](docs/learning/07-kesif-ve-olcekleme.md): büyük haritada neyin pahalı olduğu, iyimser başlangıç (Faz 2)
 8. [SARSA](docs/learning/08-sarsa.md): on-policy ve off-policy öğrenme, uçurum (Faz 2)
+9. [ML tablosu ve RL](docs/learning/09-ml-tablosu-ve-rl.md): veri seti, ön işleme, eğitim/test ve metriklerin RL karşılıkları (Faz 3)
 
 **Kararlar (ADR):**
 
@@ -208,18 +243,23 @@ runs/             eğitim çıktıları (git'e girmez)
 | [0015](docs/decisions/0015-olcekleme-ve-kesif.md) | Ölçekleme ve keşif: `q_init`, snapshot'ta greedy, deney tasarımı |
 | [0016](docs/decisions/0016-canli-takip-ve-buyuk-haritalar.md) | Dashboard: canlı takip ve büyük haritalar |
 | [0017](docs/decisions/0017-sarsa-ve-ucurum.md) | SARSA ve uçurum hücresi |
+| [0018](docs/decisions/0018-canli-demo-sayfasi.md) | Canlı demo sayfası: bellekte eğitim ve ortak eğitim çekirdeği |
+| [0019](docs/decisions/0019-degerlendirme-tablosu-eslemesi.md) | Değerlendirme tablosunun RL'ye eşlenmesi: veri seti, ön işleme, modeller |
 
 **Deneyler:**
 - [2026-12-17: İlk hiperparametre ayarı](docs/experiments/2026-12-17-ilk-hiperparametre-ayari.md). Kaç episode gerçekten gerekli? `decay_fraction` önemli mi?
 - [2026-12-22: Ölçekleme ve keşif](docs/experiments/2026-12-22-olcekleme.md). Labirent büyüyünce ne pahalılaşıyor? `q_init` yardım ediyor mu?
 - [2026-12-22: Uçurum, Q-learning ve SARSA](docs/experiments/2026-12-22-ucurum-sarsa.md). Teorinin üç öngörüsü 20 seed ile.
+- [2026-12-22: Demo sayfası episode sayıları](docs/experiments/2026-12-22-demo-episodes.md). Her (boyut, döngü) seçeneği için 20/20 optimal veren episode sayısı.
+- [2026-12-24: Algoritma karşılaştırması](docs/experiments/2026-12-24-algoritma-karsilastirma.md). Rastgele ajan, Q-learning, SARSA ve BFS; SARSA'nın 31×31'deki çöküşü ve nedeni.
 
 ## Lisans
 [MIT](LICENSE)
 
 ## Kapsam dışı (sonraki fazlar)
-v1'de ertelenen büyük gridler ve SARSA karşılaştırması Faz 2'de yapıldı. Hâlâ kapsam dışı olanlar ([SPEC](SPEC.md), [faz-2.md](docs/specs/faz-2.md)):
+v1'de ertelenen büyük gridler ve SARSA karşılaştırması Faz 2'de yapıldı. Faz 3 ders sunumuna ayrıldı. Hâlâ kapsam dışı olanlar ([SPEC](SPEC.md), [faz-2.md](docs/specs/faz-2.md), [faz-3-sunum.md](docs/specs/faz-3-sunum.md)):
 - Stokastik geçişler (slip)
-- Episode başına değişen hedef ya da harita (Faz 3)
-- DQN ile genelleme (Faz 4)
+- Expected SARSA (SARSA'nın çöküşüne karşı doğal bir sonraki aday)
+- Episode başına değişen hedef ya da harita
+- DQN ile genelleme
 - Çok noktalı rota (TSP/VRP)

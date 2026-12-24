@@ -61,6 +61,60 @@ ADR 0008 dashboard'u **salt-okunur** yapıyor. Eğitim CLI'dan başlatılır ve 
   - Döngü diske hiçbir şey yazmıyor. `progress` her episode'da çağrılıyor.
   - Hatalı α kurulumda reddediliyor.
 
+## Uygulama notları (Faz 3, Adım 3–4)
+- **Labirent, kontrollerin saf bir fonksiyonu.** Labirent `make_maze(boyut, döngü, labirent no)` ile her yeniden çizimde üretilir. Oturumda yalnızca labirent no ve son eğitim (`run`, `run_key`) tutulur.
+  - 🎲 yalnızca labirent no'yu değiştirir. Bu bir callback ile yapılır, çünkü Streamlit bir widget'ın değerini, widget çizildikten sonra değiştirmeye izin vermez.
+  - Bu tasarımla "ekrandaki labirent ile eğitilen labirent farklı" durumu oluşamaz. Kontrol değişince `run_key` tutmaz ve eski sonuç gizlenir.
+- **İki hata türü ayrılır** (`DemoRun.outcome`). Kararı [demo episode günlüğü](../experiments/2026-12-22-demo-episodes.md) belirledi:
+  - `loop`: G'ye varamıyor, bütçe yetmedi. "Daha uzun eğit (2×)" butonu çıkar.
+  - `longer`: G'ye varıyor ama BFS'ten uzun, yani iki neredeyse eşit yol var. Buton çıkmaz, çünkü daha uzun eğitim bunu düzeltmiyor (31x31 Çok döngüde 6000 episode, 2000'den daha kötüydü). Yerine bir açıklama gösterilir.
+- **Ölçülen süreler** (AppTest, sayfa uçtan uca, 31x31): Tek yol 7.6 sn, Az döngü 5.5 sn, Çok döngü 4.4 sn. Eğitim dışındaki iş ~0.3 sn (snapshot yollarının yeniden hesabı ve HTML).
+- **İlerleme çubuğu** her %1'de güncellenir, her episode'da değil. 4000 episode'da 4000 kez çizim yapmak eğitimi yavaşlatırdı.
+- **Oynatma** bütün snapshot'ları baştan sona gösterir ve son karede durur. Slider elle gezinmek içindir. Sayfada başka bir kontrole basılırsa Streamlit sayfayı yeniden çalıştırır ve döngü kesilir. Bu, dashboard'daki "Adım adım" görünümüyle aynı davranış.
+- **Toplanan veri ekranda:** sonuç satırının altında "N ortam adımı, yani o kadar (s, a, r, s′) geçişi toplandı" yazar. Değerlendirme tablosunun 2. maddesine (veri seti) canlı bir gönderme (ADR 0019).
+- **Testler:** [`tests/test_demo_page.py`](../../tests/test_demo_page.py) AppTest ile şunları kontrol eder:
+  - ilk görünüm
+  - 🎲 butonu
+  - 9×9'da eğitim, film şeridi ve slider
+  - kontrol değişince eski sonucun gizlenmesi
+  - döngü hatasında "Daha uzun eğit" butonu
+  - oynatma
+  - `outcome` ayrımı
+
+  Her test boş bir çalışma dizininde koşar ve sonunda dizinin boş kaldığı doğrulanır.
+
+## Uygulama notları (Faz 3, Adım 4: tarayıcı testi)
+AppTest sayfanın mantığını sınar, ama ekranda nasıl göründüğünü sınamaz. Bu yüzden sayfa gerçek bir tarayıcıda (Chrome) ayrıca denendi. Bunun için Playwright MCP projeye bağlandı (`.mcp.json`, `npx @playwright/mcp`). Node.js yalnızca bu araç için kuruldu, projenin bağımlılığı değil. Ekran görüntüleri ve günlükler `.playwright-mcp/` klasörüne yazılır ve git dışında tutulur.
+
+AppTest'in göremediği dört sorun bulundu ve düzeltildi:
+- **Oynatırken sayfa soluk görünüyordu ve iki "Episode" satırı vardı.** Streamlit öğeleri çizim sırasına göre eşler. İlerleme çubuğu yalnızca eğitimin yapıldığı çizimde vardı, bu yüzden sonraki çizimlerde bütün öğelerin sırası bir kayıyordu. Eski öğeler de "bayat" (`data-stale`) olarak ekranda kalıyordu.
+  - Düzeltme 1: ilerleme her zaman var olan tek bir `st.empty()` yuvasında gösterilir.
+  - Düzeltme 2: film şeridi, oynatma döngüsünden *önce* çizilir. Sayfadaki yeri yine de altta kalır, çünkü iki `st.container()` sırayla açılıp sonra doldurulur.
+  - Düzeltme 3: CSS ile bayat öğelerin soluklaşması kapatılır. Oynatma bilerek uzun süren bir çizimdir.
+- **15x15 ve 31x31'de G satırı ekran dışındaydı.** Hücre boyutu artık pencere yüksekliğine göre ayarlanıyor: `min(cell_px, (100vh − 500px) / N)`, en az 10 px. Ölçüm (1920×1080, 31x31 sonuç ekranı): ızgaranın alt kenarı 1051 px'te, yani 29 px pay var.
+- **Butonlar ve etiketler projeksiyonda küçüktü.** CSS ile büyütüldü.
+- **Kenar çubuğu ızgaranın yerini alıyordu.** Sayfa kenar çubuğu kapalı açılır (`initial_sidebar_state="collapsed"`). Sayfa menüsü `»` ile açılır.
+
+Tarayıcıda doğrulananlar:
+- Ana sayfadan Demo'ya geçiş: konsolda 0 hata, 0 uyarı.
+- Eğitimler:
+
+  | Boyut | Döngü | Süre | Sonuç |
+  |---|---|---|---|
+  | 15x15 | — | 1.1 sn | ✅ 60 = 60 |
+  | 31x31 | Tek yol | 7.9 sn | ✅ 140 = 140 |
+  | 31x31 | Az döngü | 5.5 sn | ✅ 116 = 116 |
+  | 9x9 | — | 0.2 sn | ✅ 28 = 28 |
+- Oynatma sırasında tek bir canlı kare ve tek bir "Episode" satırı var. Bayat öğe yok.
+- Kontrol değişince eski sonuç gizleniyor.
+- Hücrenin üzerine gelince 4 Q değeri görünüyor.
+- Film şeridi evreleri doğru seçiyor: 15x15'te 7 kare.
+
+Bilinen sınırlar:
+- **768 px yükseklikte 31x31 sığmıyor.** Hücre 10 px'lik alt sınıra dayanıyor ve ızgara 44 px taşıyor. Oynat butonu da kaydırınca görünüyor. Çözüm sunum günü uygulanır: tarayıcı tam ekran (F11) ve gerekirse %80–90 yakınlaştırma. Hücreyi 10 px'ten küçültmek projeksiyonda okunamaz.
+- **Oynatma sırasında slider yerinde kalır.** Streamlit, çizilmiş bir widget'ın değerini aynı çizim içinde değiştiremez. Bu yüzden canlı episode bilgisi slider'ın altındaki "Episode N / M" satırında gösterilir.
+- **Doğrudan `/Demo` adresi açılınca konsolda iki 404 görünür** (`/Demo/_stcore/health`, `/Demo/_stcore/host-config`). Bu, Streamlit'in alt yol yoklamasıdır, sayfanın çalışmasını etkilemez. Ana sayfadan geçişte görünmez.
+
 ## Sonuçlar
 - Sunumda terminal gerekmez. Bütün demo tek bir sayfadan yapılır.
 - `run_training` iç yapısı değişir, dış davranışı değişmez. Karşılaştırma script'i (`algo_compare.py`) de aynı çekirdeği kullanır. Böylece deney ile CLI aynı kod yolundan geçer.
