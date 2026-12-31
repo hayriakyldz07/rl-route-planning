@@ -339,6 +339,7 @@ export class Trainer {
     this.ep = 0;
     this.envSteps = 0;
     this.rawSnapshots = [];
+    this.stepsLog = []; // steps of every training episode, for the learning curve
     this.started = performance.now();
   }
 
@@ -352,10 +353,14 @@ export class Trainer {
     for (; this.ep < stop; this.ep++) {
       const ep = this.ep;
       const epsilon = this.schedule(ep);
-      const res = runEpisode(this.maze, this.q, epsilon, this.rng, true, false);
+      const snap = ep % this.snapshotEvery === 0 || ep === this.episodes - 1;
+      // Tracking the path does not touch the RNG, so the run stays identical to Python's.
+      const res = runEpisode(this.maze, this.q, epsilon, this.rng, true, snap);
       this.envSteps += res.steps;
-      if (ep % this.snapshotEvery === 0 || ep === this.episodes - 1) {
-        this.rawSnapshots.push({ episode: ep, q: this.q.slice(), epsilon });
+      this.stepsLog.push(res.steps);
+      if (snap) {
+        this.rawSnapshots.push({ episode: ep, q: this.q.slice(), epsilon,
+                                 attempt: { path: res.path, steps: res.steps, success: res.success } });
       }
     }
   }
@@ -364,9 +369,9 @@ export class Trainer {
     const m = this.maze;
     // train_loop's last act: the final greedy rollout with the agent's own RNG.
     const greedy = greedyPath(m, this.q, this.rng);
-    const snapshots = this.rawSnapshots.map(({ episode, q, epsilon }) => {
+    const snapshots = this.rawSnapshots.map(({ episode, q, epsilon, attempt }) => {
       const path = greedyPath(m, q, new Generator([this.seed, 2, episode]));
-      return { episode, q, path, epsilon, reached: path[path.length - 1] === m.goal,
+      return { episode, q, path, epsilon, attempt, reached: path[path.length - 1] === m.goal,
                length: path.length - 1 };
     });
     const bfsLength = shortestPathLength(m);
@@ -375,7 +380,7 @@ export class Trainer {
     const outcome = reached && length === bfsLength ? "optimal" : reached ? "longer" : "loop";
     return {
       maze: m, episodes: this.episodes, bfsLength, snapshots, greedy, reached, length, outcome,
-      envSteps: this.envSteps, durationS: (performance.now() - this.started) / 1000,
+      envSteps: this.envSteps, stepsLog: this.stepsLog, durationS: (performance.now() - this.started) / 1000,
     };
   }
 }
