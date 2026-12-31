@@ -1,4 +1,5 @@
-// Builds docs/sunum/sunum.pptx (Phase 3, step 8): 16 slides with speaker notes (K1 / K2).
+// Builds docs/sunum/sunum.pptx (Phase 3, step 8): 16 English slides with speaker notes for the two
+// presenters (Mustafa: 0–6 min, Hayri: 6–15 min).
 //
 // Not a project dependency (spec decision #21): needs Node and pptxgenjs installed anywhere,
 // plus the theme helper of the pptx skill (writes the colours into the deck's theme):
@@ -63,8 +64,8 @@ function compareData() {
 
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.333 x 7.5 in
-pres.title = "Haritayı bilmeyen bir ajan en kısa yolu öğrenebilir mi?";
-pres.subject = "Tabular Q-learning ve SARSA ile grid rota planlama";
+pres.title = "Can an agent that does not know the map learn the shortest path?";
+pres.subject = "Grid route planning with tabular Q-learning and SARSA";
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 const C = pres.SchemeColor;
 const W = 13.333;
@@ -87,7 +88,7 @@ pres.defineSlideMaster({
   objects: [
     { rect: { x: M, y: 0.56, w: 0.3, h: 0.3, fill: noFill, line: motifLine(HEX.accent2) } },
     { placeholder: { options: { name: "title", type: "title", x: M + 0.5, y: 0.33, w: W - 2 * M - 0.5, h: 0.76, fontSize: 32, bold: true, color: C.text2, align: "left", valign: "middle", margin: 0 }, text: "" } },
-    { text: { text: "Haritayı bilmeyen ajan · RL ile rota planlama", options: { x: M, y: 7.0, w: 6, h: 0.3, fontSize: 10, color: C.accent5, margin: 0 } } },
+    { text: { text: "An agent without a map · route planning with RL", options: { x: M, y: 7.0, w: 6, h: 0.3, fontSize: 10, color: C.accent5, margin: 0 } } },
   ],
   slideNumber: { x: W - M - 0.6, y: 7.0, w: 0.6, h: 0.3, fontSize: 10, color: HEX.accent5, align: "right" },
 });
@@ -156,7 +157,7 @@ function valueCard(slide) {
   const w = (h * DIMS["deger-yayilmasi-15x15-son.png"][0]) / DIMS["deger-yayilmasi-15x15-son.png"][1];
   const x = W - M - w - 2 * pad, y = 1.3;
   slide.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: w + 2 * pad, h: h + 2 * pad, rectRadius: 0.1, fill: { color: C.background1 }, line: { color: C.background1, width: 0.5 }, objectName: name("kart") });
-  img(slide, "deger-yayilmasi-15x15-son.png", x + pad, y + pad, { h, alt: "15x15 labirentte öğrenilmiş değerler ve 60 adımlık en kısa yol" });
+  img(slide, "deger-yayilmasi-15x15-son.png", x + pad, y + pad, { h, alt: "Learned values on a 15x15 maze and the 60-step shortest path" });
 }
 
 // The title-slide path: S, a few outlined cells, G.
@@ -171,7 +172,7 @@ function pathRow(slide, x, y) {
   }
 }
 
-const SECTIONS = ["Problem ve veri", "Yöntem", "Demo ve sonuçlar", "Tartışma", "Kapanış"];
+const SECTIONS = ["Problem and data", "Method", "Demo and results", "Discussion", "Closing"];
 let section = null;
 function slide(masterName, sectionTitle) {
   if (sectionTitle !== section) {
@@ -188,87 +189,87 @@ function build() {
 
   // 1 · title
   let s = slide("BASLIK", SECTIONS[0]);
-  s.addText("Haritayı bilmeyen bir ajan en kısa yolu öğrenebilir mi?", { placeholder: "title" });
-  s.addText("Tabular Q-learning ve SARSA ile grid rota planlama\nMachine Learning dersi", { placeholder: "body" });
+  s.addText("Can an agent that does not know the map learn the shortest path?", { placeholder: "title" });
+  s.addText("Grid route planning with tabular Q-learning and SARSA\nMachine Learning course · Mustafa & Hayri", { placeholder: "body" });
   pathRow(s, M + 0.2, 5.55);
   valueCard(s);
-  s.addNotes("K1 · 0:00 (açılış, ~15 sn)\nKendimizi tanıtıp başlığı okuyoruz: haritayı bilmeyen bir ajan, sadece deneyerek, en kısa yolu öğrenebilir mi? Sağdaki resim cevabın bir ön izlemesi: ajanın öğrendiği değerler ve bulduğu yol.");
+  s.addNotes("MUSTAFA · 0:00 (opening, ~15 s)\nHi, I'm Mustafa, and this is Hayri. Our question: can an agent that does not know the map learn the shortest path just by trying? The picture on the right is a preview of the answer: the values the agent learned and the path it found.");
 
   // 2 · problem
   s = slide("ICERIK", SECTIONS[0]);
-  s.addText("Problem: S'den G'ye en kısa yol, harita bilinmeden", { placeholder: "title" });
-  row(s, M, 1.45, 6.4, "Ajan haritayı görmüyor", "Duvarların ve G'nin yerini ancak deneyerek öğreniyor. Her adımda dört hamle: yukarı, sağ, aşağı, sol.");
-  row(s, M, 2.85, 6.4, "BFS rakip değil, hakem", "Harita bilinirse BFS en kısa yolu kesin bulur (Moore, 1959). Ajanın öğrendiği yolu onunla karşılaştırıyoruz.");
-  row(s, M, 4.25, 6.4, "Neden önemli?", "Modeli bilinmeyen rota problemleri: bilinmeyen ortamda gezinen robotlar, oyun ajanları, ağlarda paket yönlendirme (Q-routing; Boyan ve Littman, 1994).", { h: 1.1 });
-  const maze = img(s, "labirent-15x15.png", 7.55, 1.3, { h: 5.25, alt: "Demo labirenti: 15x15, S sol üstte, G sağ altta" });
-  caption(s, "Demo labirenti #1 · 15×15 · BFS: 60 adım", maze.x, maze.y + maze.h + 0.08, maze.w);
-  s.addNotes("K1 · 0:00–1:00\nElimizde bir labirent var: S'den G'ye en kısa yolu arıyoruz. Haritayı bilseydik bu kolay olurdu, BFS bunu milisaniyede çözer. Ama ajanımız haritayı görmüyor. Sadece bir hamle yapıyor ve karşılığında bir sayı alıyor.\nBu, modeli bilinmeyen her rota probleminin küçük bir modeli: robotlar, oyun ajanları, ağ yönlendirme. BFS bizim için rakip değil, hakem: ajanın bulduğu yolu kesin doğru cevapla karşılaştırıyoruz.");
+  s.addText("Shortest path from S to G, without the map", { placeholder: "title" });
+  row(s, M, 1.45, 6.4, "The agent cannot see the map", "It learns where the walls and G are only by trying. Four moves at every step: up, right, down, left.");
+  row(s, M, 2.85, 6.4, "BFS is the referee, not a rival", "With the map, BFS finds the exact shortest path (Moore, 1959). We compare the learned path with it.");
+  row(s, M, 4.25, 6.4, "Why it matters", "Routing when the model is unknown: robots in unknown spaces, game agents, packet routing in networks (Q-routing; Boyan and Littman, 1994).", { h: 1.1 });
+  const maze = img(s, "labirent-15x15.png", 7.55, 1.3, { h: 5.25, alt: "Demo maze: 15x15, S top left, G bottom right" });
+  caption(s, "Demo maze #1 · 15×15 · BFS: 60 steps", maze.x, maze.y + maze.h + 0.08, maze.w);
+  s.addNotes("MUSTAFA · 0:00–1:00\nHere is a maze, and we want the shortest path from S to G. If we knew the map this would be easy: BFS solves it in milliseconds. But our agent cannot see the map. It makes a move and gets a number back, nothing else.\nThis is a small model of every routing problem where the model is unknown: robots, game agents, network routing. BFS is not our rival, it is our referee: we check the agent's path against the exact correct answer.");
 
   // 3 · reward
   s = slide("ICERIK", SECTIONS[0]);
-  s.addText("Ajana amacı yalnızca ödülle söylüyoruz", { placeholder: "title" });
+  s.addText("We tell the agent its goal only through reward", { placeholder: "title" });
   const cw = (W - 2 * M - 3 * 0.3) / 4;
-  [["+1", "hedefe varış"], ["−0.01", "her adım"], ["−0.1", "duvara çarpma (yerinde kalır)"], ["−1", "uçuruma düşme (S'ye döner)"]]
+  [["+1", "reaching the goal"], ["−0.01", "every step"], ["−0.1", "bumping into a wall (stays put)"], ["−1", "falling off the cliff (back to S)"]]
     .forEach(([big, label], i) => stat(s, M + i * (cw + 0.3), 1.45, cw, 1.75, big, label, { bigSize: 40, color: i === 0 ? C.accent3 : C.text2 }));
-  text(s, "k adımlık bir yolun getirisi", { x: M, y: 3.6, w: 6, h: 0.4, fontSize: 18, bold: true, color: C.text2 });
+  text(s, "Return of a k-step path", { x: M, y: 3.6, w: 6, h: 0.4, fontSize: 18, bold: true, color: C.text2 });
   text(s, "G(k) = 2·γ^(k−1) − 1     (γ = 0.99)", { x: M, y: 4.05, w: 6.4, h: 0.6, fontSize: 26, fontFace: THEME.headFontFace, color: C.text1 });
-  text(s, "k büyüdükçe kesin olarak azalır: getiriyi en büyütmek = en kısa yolu bulmak.", { x: M, y: 4.8, w: 6.2, h: 0.75, fontSize: 16 });
-  text(s, "Durum: hücre · Aksiyon: 4 hamle · Geçiş: deterministik · Episode: G'de ya da 4·H·W adımda biter", { x: M, y: 5.75, w: 6.2, h: 0.7, fontSize: 14, color: C.accent5 });
-  [["60 adım", "+0.11"], ["116 adım", "−0.37"], ["hiç varamamak", "≈ −1"]].forEach(([k, v], i) => {
+  text(s, "Strictly decreasing in k: maximising the return = finding the shortest path.", { x: M, y: 4.8, w: 6.2, h: 0.75, fontSize: 16 });
+  text(s, "State: cell · Action: 4 moves · Transitions: deterministic · Episode ends at G or after 4·H·W steps", { x: M, y: 5.75, w: 6.2, h: 0.7, fontSize: 14, color: C.accent5 });
+  [["60 steps", "+0.11"], ["116 steps", "−0.37"], ["never arriving", "≈ −1"]].forEach(([k, v], i) => {
     const y = 3.65 + i * 0.95;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 7.4, y, w: 5.33, h: 0.78, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2, width: 0.5 }, objectName: name("kart") });
     text(s, k, { x: 7.65, y, w: 2.6, h: 0.78, fontSize: 18, valign: "middle" });
     text(s, v, { x: 10.3, y, w: 2.2, h: 0.78, fontSize: 24, bold: true, fontFace: THEME.headFontFace, align: "right", valign: "middle", color: i === 2 ? C.accent2 : C.text2 });
   });
-  s.addNotes("K1 · 1:00–2:00\nAjana ne istediğimizi söylemenin tek yolu ödül: hedefe varınca +1, her adımda küçük bir ceza, duvara çarpınca daha büyük bir ceza. Bu ödülle k adımlık bir yolun değeri 2·γ^(k−1) − 1 çıkıyor ve yol uzadıkça kesin olarak azalıyor. Yani en çok ödülü toplamak, en kısa yolu bulmakla aynı şey.\nSağdaki üç sayıyı aklınızda tutun: 116 adımlık bir yolun değeri bile hiç varamamaktan (≈ −1) daha iyi, ama fark yol uzadıkça küçülüyor. Sonuçlarda bu önemli olacak.");
+  s.addNotes("MUSTAFA · 1:00–2:00\nThe only way to tell the agent what we want is the reward: +1 at the goal, a small penalty for every step, a bigger one for hitting a wall. With this reward the return of a k-step path is 2·γ^(k−1) − 1, and it strictly decreases as the path gets longer. So collecting the most reward is the same as finding the shortest path.\nKeep the three numbers on the right in mind: even a 116-step path is better than never arriving (≈ −1), but the gap shrinks as paths get longer. This will matter in the results.");
 
   // 4 · data set
   s = slide("ICERIK", SECTIONS[0]);
-  s.addText("Veri seti: ortamlar ve ajanın kendi deneyimi", { placeholder: "title" });
-  img(s, "harita-seti.png", M, 1.3, { w: W - 2 * M, alt: "Projedeki beş harita: 4x4, 8x8, 15x15 ve 31x31 labirent, 4x12 uçurum" });
+  s.addText("Data: environments and the agent's experience", { placeholder: "title" });
+  img(s, "harita-seti.png", M, 1.3, { w: W - 2 * M, alt: "Five maps of the project: 4x4, 8x8, 15x15 and 31x31 maze, 4x12 cliff" });
   const sw = (W - 2 * M - 2 * 0.3) / 3;
-  stat(s, M, 4.3, sw, 1.95, "6 harita", "elle yazılan, üretilen ve uçurum (Sutton ve Barto, Örnek 6.6); seed ile sınırsız labirent");
-  stat(s, M + sw + 0.3, 4.3, sw, 1.95, "~1 M", "(s, a, r, s′) geçişi: tek bir 31×31 eğitiminin topladığı veri");
-  stat(s, M + 2 * (sw + 0.3), 4.3, sw, 1.95, "664 M", "geçiş: iki büyük deneyde, 420 eğitim run'ı");
-  caption(s, "Supervised'dan fark: etiket yok ve veriyi ajanın kendi politikası topluyor. Politika kötüleşirse veri de kötüleşir.", M, 6.45, W - 2 * M);
-  s.addNotes("K1 · 2:00–3:00\nRL'de hazır bir veri tablosu yok. Verinin iki katmanı var. Birincisi ortamlar: elle yazdığımız küçük haritalar, seed'den ürettiğimiz labirentler ve Sutton ile Barto'nun kitabındaki uçurum haritası. Aynı seed her zaman aynı labirenti veriyor.\nİkincisi deneyim: ajan her adımda 'şuradaydım, şunu yaptım, şunu aldım, buraya vardım' diye bir kayıt topluyor. 31×31 labirentte bir eğitim yaklaşık bir milyon kayıt topluyor.\nÖnemli fark: bu veriyi ajan kendi kararlarıyla topluyor. İyi oynadıkça daha iyi veri topluyor, kötü oynarsa veri de kötüleşiyor. Bunun sonucunu birazdan göreceğiz.");
+  stat(s, M, 4.3, sw, 1.95, "6 maps", "hand-written, generated, and the cliff (Sutton & Barto, Ex. 6.6); endless mazes from seeds");
+  stat(s, M + sw + 0.3, 4.3, sw, 1.95, "~1 M", "(s, a, r, s′) transitions: the data collected by one 31×31 training run");
+  stat(s, M + 2 * (sw + 0.3), 4.3, sw, 1.95, "664 M", "transitions in our two big experiments: 420 training runs");
+  caption(s, "Unlike supervised learning: there are no labels, and the agent's own policy collects the data. A worse policy means worse data.", M, 6.45, W - 2 * M);
+  s.addNotes("MUSTAFA · 2:00–3:00\nIn RL there is no ready-made data table. Our data has two layers. The first is the environments: small hand-written maps, mazes generated from a seed, and the cliff map from Sutton and Barto's textbook. The same seed always gives the same maze.\nThe second is experience: at every step the agent records 'I was here, I did this, I got this, I ended up there'. One training run on a 31×31 maze collects about a million of these records.\nThe key difference: the agent collects this data with its own decisions. The better it plays, the better its data; if it plays badly, the data gets worse too. We will see the consequence of that shortly.");
 
   // 5 · preprocessing
   s = slide("ICERIK", SECTIONS[0]);
-  s.addText("Ön işleme: supervised kavramlarının RL karşılığı", { placeholder: "title" });
+  s.addText("Preprocessing: supervised concepts mapped to RL", { placeholder: "title" });
   const head = (t) => ({ text: t, options: { bold: true, color: C.text2, fill: { color: HEX.lt2 } } });
   const hl = { fill: { color: "FDEBE0" } };
   const rows = [
-    [head("Kavram"), head("Bizde"), head("Tabular Q'da etkisi")],
-    ["Hatalı veri", "parse_map bozuk haritayı reddeder (G'ye yol yoksa da)", "Boşa eğitim yapılmaz"],
-    ["Kodlama", "Durum = r·W + c (tek bir sayı)", "Sadece tablonun satır numarası"],
-    [{ text: "Ölçekleme", options: { bold: true, ...hl } }, { text: "Ödüller baştan [−1, +1] aralığında tasarlandı", options: hl }, { text: "Etkisiz: ödül × c → bütün Q × c, en iyi hamle aynı", options: hl }],
-    ["Özellik seçimi", "Durum = konum (hedef sabit)", "Durum sayısı H·W'de kalır"],
-    ["Veri toplama planı", "ε takvimi: 1.0 → 0.05, eğitimin %70'inde", "En etkili karar: episode sayısını belirliyor"],
+    [head("Concept"), head("In our project"), head("Effect in tabular Q")],
+    ["Bad data", "parse_map rejects a broken map (also if G is unreachable)", "No wasted training"],
+    ["Encoding", "State = r·W + c (a single number)", "Just the row index of the table"],
+    [{ text: "Scaling", options: { bold: true, ...hl } }, { text: "Rewards were designed in [−1, +1] from the start", options: hl }, { text: "No effect: reward × c → every Q × c, same best move", options: hl }],
+    ["Feature selection", "State = position (the goal is fixed)", "The number of states stays H·W"],
+    ["Data collection plan", "ε schedule: 1.0 → 0.05 over 70% of training", "The most influential choice: sets the episode count"],
   ];
   s.addTable(rows, { x: M, y: 1.4, w: W - 2 * M, colW: [2.4, 5.0, W - 2 * M - 7.4], fontSize: 16, color: HEX.dk1, rowH: 0.62, valign: "middle", margin: [0.06, 0.15, 0.06, 0.15], border: { type: "solid", pt: 1, color: "E7E7E7" }, objectName: name("tablo") });
-  row(s, M, 5.55, W - 2 * M, "DQN'de durum farklı", "Q-table yerine bir sinir ağı olsaydı kodlama (ağın girdisi) ve ödül ölçeği (gradyan büyüklüğü) kritik olurdu.", { h: 0.5 });
-  s.addNotes("K1 · 3:00–4:00\nÖn işlemenin her adımının bizde bir karşılığı var, ama bazıları supervised'dakinden farklı çalışıyor. Hatalı veri: bozuk haritayı, örneğin G'ye yolu olmayanı, eğitimden önce reddediyoruz. Kodlama: her hücre tek bir numara.\nÖlçekleme konusunda dürüst olalım: ödüllerimiz zaten −1 ile +1 arasında tasarlandı. Bu yöntemde ölçeklemenin bir etkisi de olmazdı: bütün ödülleri 10 ile çarpsak bütün Q değerleri 10 katına çıkar ama en iyi hamle değişmez. Sinir ağıyla çalışan DQN'de ise bu kritik olurdu.\nBizde en çok etkisi olan karar ε takvimi, yani ajanın ne kadar süre rastgele keşif yapacağı.\n(Soru gelirse: ölçek değişmezliğinin gerekçesi rapor §3'te.)");
+  row(s, M, 5.55, W - 2 * M, "It is different in DQN", "With a neural network instead of a Q-table, encoding (the network input) and reward scale (gradient size) would be critical.", { h: 0.5 });
+  s.addNotes("MUSTAFA · 3:00–4:00\nEvery preprocessing step has a counterpart in our project, but some of them work differently than in supervised learning. Bad data: we reject a broken map, for example one where G cannot be reached, before training. Encoding: every cell is a single number.\nTo be honest about scaling: our rewards were designed between −1 and +1 from the start. And in this method scaling would have no effect anyway: if we multiplied every reward by 10, every Q value would be 10 times larger but the best move would not change. In DQN, with a neural network, it would be critical.\nThe choice that matters most for us is the ε schedule: how long the agent keeps exploring randomly.\n(If asked: the argument for scale invariance is in report §3.)");
 
   // 6 · value wave
   s = slide("ICERIK", SECTIONS[1]);
-  s.addText("Değer G'den S'ye yayılır, yol bir anda bulunur", { placeholder: "title" });
-  const gif = img(s, "deger-yayilmasi-15x15.gif", M, 1.3, { h: 5.25, alt: "Animasyon: 15x15 labirentte değerlerin G'den S'ye yayılması" });
-  caption(s, "15×15 · 800 episode · koyu = yüksek değer · turuncu = greedy yol", gif.x, gif.y + gif.h + 0.08, gif.w + 1);
+  s.addText("Value spreads from G; the path appears at once", { placeholder: "title" });
+  const gif = img(s, "deger-yayilmasi-15x15.gif", M, 1.3, { h: 5.25, alt: "Animation: values spreading from G to S on a 15x15 maze" });
+  caption(s, "15×15 · 800 episodes · dark = high value · orange = greedy path", gif.x, gif.y + gif.h + 0.08, gif.w + 1);
   const rx = 6.2, rw = W - M - rx;
-  row(s, rx, 1.45, rw, "Q-table", "Her (hücre, hamle) için bir tahmin: buradan bu hamleyle ne kazanırım? Başta hepsi 0.");
-  row(s, rx, 2.7, rw, "Her adımda düzeltme", "Tahmin, alınan ödül ve bir sonraki hücrenin değeriyle güncellenir.", { h: 0.45 });
-  row(s, rx, 3.65, rw, "Değer dalgası", "G'nin +1'i komşudan komşuya geri taşınır. Dalga S'ye ulaşınca en kısa yol ortaya çıkar: 45 demo run'ının 45'inde ilk bulunan yol zaten en kısasıydı.", { h: 1.1 });
-  row(s, rx, 4.9, rw, "ε-greedy (ε: 1.0 → 0.05)", "ε olasılıkla rastgele hamle (keşif), yoksa en iyi bilinen hamle.", { h: 0.45 });
-  s.addNotes("K1 · 4:00–5:00\nAjanımız her hücre ve her hamle için bir sayı tutuyor: 'buradan bu hamleyi yaparsam ne kazanırım'. Başta hepsi sıfır. Ajan G'yi ilk bulduğunda G'nin hemen yanındaki hücre değer kazanıyor, sonra onun yanındaki... Değer G'den S'ye doğru dalga gibi yayılıyor; animasyonda koyu mavi bu değer.\nDalga S'ye ulaştığı anda en kısa yol ortaya çıkıyor. Ajan uzun bir yol bulup onu kısaltmıyor: ölçtüğümüz 45 demo eğitiminin hepsinde ilk bulduğu yol zaten en kısasıydı.\n(Animasyon slayt gösterisinde oynar. Demo bozulursa yedek bu slayt.)");
+  row(s, rx, 1.45, rw, "Q-table", "One estimate per (cell, move): what do I gain with this move from here? All 0 at the start.");
+  row(s, rx, 2.7, rw, "A correction at every step", "The estimate is updated with the reward received and the next cell's value.", { h: 0.45 });
+  row(s, rx, 3.65, rw, "The value wave", "G's +1 is carried back from neighbour to neighbour. When the wave reaches S the shortest path appears: in 45 of 45 demo runs the first path found was already the shortest.", { h: 1.1 });
+  row(s, rx, 4.9, rw, "ε-greedy (ε: 1.0 → 0.05)", "With probability ε a random move (exploration), otherwise the best known move.", { h: 0.45 });
+  s.addNotes("MUSTAFA · 4:00–5:00\nOur agent keeps one number for every cell and every move: 'if I make this move from here, what do I gain?'. At the start they are all zero. When the agent first finds G, the cell right next to G gains value, then the one next to that... The value spreads like a wave from G towards S; in the animation, dark blue is that value.\nThe moment the wave reaches S, the shortest path appears. The agent does not find a long path and then shorten it: in all 45 demo trainings we measured, the first path it found was already the shortest.\n(The animation plays in slideshow mode. If the live demo fails, this slide is the backup.)");
 
   // 7 · two methods
   s = slide("ICERIK", SECTIONS[1]);
-  s.addText("İki yöntem, tek fark: geleceği nasıl değerlendirdiği", { placeholder: "title" });
+  s.addText("Two methods, one difference: how they value the future", { placeholder: "title" });
   const kw = (W - 2 * M - 0.4) / 2;
   [
-    ["Q-learning", "off-policy", HEX.accent1, "hedef = r + γ · max Q(s′, ·)", "“Bundan sonra hep en iyi hamleyi yapsaydım?”", "Keşfi değerine katmaz: en iyi oynasaydı ne olacağını öğrenir (Watkins, 1989)."],
-    ["SARSA", "on-policy", HEX.accent2, "hedef = r + γ · Q(s′, a′)", "“Rastgele hamlelerim dahil, nasıl oynuyorsam?”", "a′ gerçekten yapılacak hamle. Keşfin bedelini değerine katar (Rummery ve Niranjan, 1994)."],
+    ["Q-learning", "off-policy", HEX.accent1, "target = r + γ · max Q(s′, ·)", "“What if I always made the best move from now on?”", "Leaves exploration out of its values: learns what would happen with the best play (Watkins, 1989)."],
+    ["SARSA", "on-policy", HEX.accent2, "target = r + γ · Q(s′, a′)", "“The way I actually play, random moves included?”", "a′ is the move it will really make. Puts the cost of exploring into its values (Rummery and Niranjan, 1994)."],
   ].forEach(([title, kind, color, formula, quote, body], i) => {
     const x = M + i * (kw + 0.4);
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.45, w: kw, h: 3.45, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2, width: 0.5 }, objectName: name("kart") });
@@ -278,17 +279,17 @@ function build() {
     text(s, quote, { x: x + 0.35, y: 3.15, w: kw - 0.7, h: 0.75, fontSize: 18, italic: true, color: C.text2 });
     text(s, body, { x: x + 0.35, y: 3.9, w: kw - 0.7, h: 0.8, fontSize: 15 });
   });
-  row(s, M, 5.3, W - 2 * M, "Referanslar (model değil)", "Rastgele ajan = alt sınır (ε = 1, öğrenmez) · BFS = üst sınır (haritayı bilir) · Her ayar 20 run · α = 0.1, γ = 0.99", { h: 0.5 });
-  s.addNotes("K1 · 5:00–6:00\nİki yöntem kullandık ve aralarında tek bir fark var: bir sonraki hücrenin değerini nasıl hesapladıkları. Q-learning 'bundan sonra hep en iyi hamleyi yapsaydım ne olurdu' diye öğreniyor. SARSA ise 'nasıl oynuyorsam', yani rastgele denemelerim dahil, öyle öğreniyor.\nKarşılaştırmaya iki referans ekledik, ama bunlar model değil: hiç öğrenmeyen rastgele ajan alt sınır, haritayı bilen BFS üst sınır. Bu küçük farkın sonuçlarda ne kadar büyük bir fark yarattığını birazdan göreceğiz.\n→ Sözü K2'ye bırakıyorum: canlı demo.");
+  row(s, M, 5.3, W - 2 * M, "Baselines (not models)", "Random agent = lower bound (ε = 1, never learns) · BFS = upper bound (knows the map) · 20 runs per setting · α = 0.1, γ = 0.99", { h: 0.5 });
+  s.addNotes("MUSTAFA · 5:00–6:00\nWe used two methods, and there is exactly one difference between them: how they compute the value of the next cell. Q-learning learns 'what would happen if I always made the best move from now on'. SARSA learns 'the way I actually play', random tries included.\nWe added two baselines to the comparison, but they are not models: the random agent, which never learns, is the lower bound; BFS, which knows the map, is the upper bound. You will soon see how big a difference this small detail makes in the results.\n→ Hand-over: 'Hayri will now show you the live demo.'");
 
   // 8 · live demo
   s = slide("KOYU", SECTIONS[2]);
-  s.addText("Canlı demo", { placeholder: "title" });
+  s.addText("Live demo", { placeholder: "title" });
   const dw = (W - 2 * M - 2 * 0.35) / 3;
   [
-    ["1", "Ortam oluştur", "Boyut ve döngü seçilir, rastgele bir labirent üretilir. Ekranda labirent numarası ve BFS uzunluğu."],
-    ["2", "En kısa rotayı bul", "Ajan bellekte eğitilir: 15×15\u00A0≈\u00A01\u00A0sn, 31×31\u00A0≈\u00A08\u00A0sn. Diske hiçbir şey yazılmaz."],
-    ["3", "Oynat", "Değer yayılması animasyonu, öğrenmenin evreleri ve sonuç: Ajan X adım · BFS Y adım."],
+    ["1", "New maze", "Pick a size and loop level; a random maze is generated. The screen shows its number and the BFS length."],
+    ["2", "Find the shortest route", "The agent trains right in the browser: 15×15 in a blink, 31×31\u00A0≈\u00A00.3\u00A0s (1.3\u00A0M steps)."],
+    ["3", "Play", "The value-spreading animation, the phases of learning, and the result: Agent X steps · BFS Y steps."],
   ].forEach(([n, title, body], i) => {
     const x = M + i * (dw + 0.35);
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 1.6, w: dw, h: 3.6, rectRadius: 0.08, fill: { color: "1E3456" }, line: { color: "1E3456", width: 0.5 }, objectName: name("kart") });
@@ -297,20 +298,20 @@ function build() {
     text(s, title, { x: x + 0.35, y: 2.7, w: dw - 0.7, h: 0.5, fontSize: 24, bold: true, fontFace: THEME.headFontFace, color: C.background1 });
     text(s, body, { x: x + 0.35, y: 3.35, w: dw - 0.7, h: 1.6, fontSize: 17, color: C.background2 });
   });
-  text(s, "Demo sayfası, komut satırı ve deneyler aynı eğitim kodunu kullanıyor.", { x: M, y: 5.65, w: W - 2 * M, h: 0.45, fontSize: 18, italic: true, color: C.background2 });
-  s.addNotes("K2 · 6:00–9:00 (canlı demo)\nHazırlık: streamlit run dashboard/app.py → kenardaki » menüsünden 🎬 Demo. Tarayıcı tam ekran (F11). Projektör 768 px yüksekliğindeyse yakınlaştırma %80–90.\n1) 15×15, Az döngü, Labirent #1 → 'En kısa rotayı bul' (~1 sn) → Oynat → film şeridi.\nAnlatım: 'Rastgele bir labirent oluşturuyorum ve ajanı eğitiyorum. Bir saniye sürdü: 800 deneme, yaklaşık yüz bin adım. Oynatıyorum: başta ajan kayıp, gri hücreler hiç ziyaret edilmemiş. Mavi değer G'den yayılıyor... ve burada ilk kez G'ye ulaşıyor. Dikkat edin: ilk bulduğu yol zaten en kısa yol. Sonuç: ajan 60 adım, BFS 60 adım.'\n2) 31×31, Tek yol → eğit (~8 sn). Beklerken: 'Şu anda yaklaşık bir milyon adım atıyor.'\nYEDEK: demo açılmazsa 6. slayttaki animasyon ve sonraki slayttaki film şeridi.");
+  text(s, "The web page reproduces our Python training bit for bit: same mazes, same results.", { x: M, y: 5.65, w: W - 2 * M, h: 0.45, fontSize: 18, italic: true, color: C.background2 });
+  s.addNotes("HAYRI · 6:00–9:00 (live demo)\nSetup: open https://hayriakyldz07.github.io/rl-route-planning/ (static page, works offline once loaded; local backup: streamlit run streamlit_app.py, same results). Browser full screen (F11).\n1) 15×15, Few loops, Maze #1 → 'Find the shortest route' (~1 s) → Play → film strip.\nSay: 'I generate a random maze and train the agent, right here in the browser. That was instant: 800 tries, about a hundred and fifty thousand steps. Let me play it: at first the agent is lost, the grey cells were never visited. The blue value spreads out from G... and here it reaches G for the first time. Notice: the first path it finds is already the shortest one. Result: agent 60 steps, BFS 60 steps.'\n2) 31×31, Single path → train (~0.3 s): 'That was 4,000 tries and 1.3 million steps.' Agent 140 steps · BFS 140 steps.\nBACKUP: if the demo does not open, use the animation on slide 6 and the film strip on the next slide.");
 
   // 9 · film strip
   s = slide("ICERIK", SECTIONS[2]);
-  s.addText("Ne gördük: öğrenmenin evreleri", { placeholder: "title" });
+  s.addText("What we saw: the phases of learning", { placeholder: "title" });
   const fw = 5.55 * 2040 / 1200;
-  img(s, "film-seridi-15x15.png", (W - fw) / 2, 1.3, { h: 5.55, alt: "Film şeridi: kayıp, değer yayılıyor, ilk varış, bozuldu, kalıcı optimal, son" });
-  s.addNotes("K2 · 9:00–9:30\nDemoda gördüğümüzün özeti. Başta kayıp. Değer G'den yayılıyor, ama yol henüz S'ye ulaşmıyor. Episode 361'de ilk kez varıyor ve ilk yol zaten 60 adım, en kısa yol. Ama hâlâ çok rastgele hamle yaptığı için 381'de yol bir kez bozuluyor. 421'den sonra kalıcı.\n(Demo çalışmadıysa bu slayt demonun yerini tutar.)");
+  img(s, "film-seridi-15x15.png", (W - fw) / 2, 1.3, { h: 5.55, alt: "Film strip: lost, values spreading, first arrival, broke, stays optimal, final" });
+  s.addNotes("HAYRI · 9:00–9:30\nA summary of what we saw in the demo. At first the agent is lost. The value spreads from G, but the path does not reach S yet. At episode 361 it arrives for the first time, and the first path is already 60 steps, the shortest. But it still makes many random moves, so at 381 the path breaks once. From 421 on it stays optimal.\n(If the demo did not work, this slide replaces it.)");
 
   // 10 · comparison (native charts)
   s = slide("ICERIK", SECTIONS[2]);
-  s.addText("20 run'da: Q-learning hep en kısa yolu buluyor", { placeholder: "title" });
-  legend(s, M, 1.3, [["Rastgele ajan", HEX.accent4], ["Q-learning", HEX.accent1], ["SARSA", HEX.accent2]]);
+  s.addText("Q-learning finds the shortest path in every run", { placeholder: "title" });
+  legend(s, M, 1.3, [["Random agent", HEX.accent4], ["Q-learning", HEX.accent1], ["SARSA", HEX.accent2]]);
   const chartBase = () => ({
     barDir: "col", barGrouping: "clustered", barGapWidthPct: 70,
     showValue: true, dataLabelPosition: "outEnd", dataLabelFontSize: 14, dataLabelColor: HEX.dk1, dataLabelFormatCode: "0", dataLabelFontFace: "+mn-lt",
@@ -319,60 +320,60 @@ function build() {
     valGridLine: { color: "E7E7E7", size: 1 }, catGridLine: { style: "none" },
     showLegend: false, showTitle: true, titleFontSize: 16, titleColor: HEX.dk1, titleFontFace: "+mn-lt", titleAlign: "left",
   });
-  const label = { q_learning: "Q-learning", sarsa: "SARSA", random: "Rastgele ajan" };
+  const label = { q_learning: "Q-learning", sarsa: "SARSA", random: "Random agent" };
   const color = { q_learning: HEX.accent1, sarsa: HEX.accent2, random: HEX.accent4 };
   s.addChart(pres.charts.BAR, data.optimal.map(({ a, values }) => ({ name: label[a], labels: ["15×15", "31×31"], values })),
-    { ...chartBase(), x: M, y: 1.8, w: 4.9, h: 4.55, title: "Eğitim sonunda greedy yol = BFS (% run)", chartColors: data.optimal.map(({ a }) => color[a]), objectName: name("grafik") });
-  s.addChart(pres.charts.BAR, data.success.map(({ a, values }) => ({ name: label[a], labels: ["15×15", "31×31", "Uçurum"], values })),
-    { ...chartBase(), x: M + 5.2, y: 1.8, w: W - 2 * M - 5.2, h: 4.55, title: "Son 100 episode'da hedefe varma (%, keşif dahil)", chartColors: data.success.map(({ a }) => color[a]), objectName: name("grafik") });
-  caption(s, "Doğruluk = eğitimden sonra ε = 0 ile oynanan yol BFS'e eşit mi · rastgele ajanın politikası yok · 5 labirent × 4 seed (uçurumda 20 seed)", M, 6.5, W - 2 * M);
-  s.addNotes("K2 · 9:30–10:15\nBu tek bir eğitimdi. Karşılaştırmada her yöntemi 20 kez çalıştırdık: 5 farklı labirent × 4 seed.\nBaşarıyı nasıl ölçtük: eğitimden sonra ajanı rastgelelik olmadan oynatıyoruz ve yolu BFS ile karşılaştırıyoruz. Doğru cevabı kesin bildiğimiz için bu bir doğruluk ölçüsü. Ayrıca eğitim sırasında ajanın ne sıklıkla hedefe vardığını da ölçtük (sağdaki grafik).\nRastgele ajan 31×31'de hedefe neredeyse hiç varamıyor; Q-learning'den 8 kat fazla veri toplamasına rağmen. Q-learning 20'nin 20'sinde en kısa yolu buluyor. SARSA'da ise bir sürpriz var: 31×31'de 60 ve 65.");
+    { ...chartBase(), x: M, y: 1.8, w: 4.9, h: 4.55, title: "Greedy path = BFS after training (% of runs)", chartColors: data.optimal.map(({ a }) => color[a]), objectName: name("grafik") });
+  s.addChart(pres.charts.BAR, data.success.map(({ a, values }) => ({ name: label[a], labels: ["15×15", "31×31", "Cliff"], values })),
+    { ...chartBase(), x: M + 5.2, y: 1.8, w: W - 2 * M - 5.2, h: 4.55, title: "Goal reached in the last 100 episodes (%, with exploration)", chartColors: data.success.map(({ a }) => color[a]), objectName: name("grafik") });
+  caption(s, "Accuracy: greedy path (ε = 0) after training = BFS? · the random agent has no policy · 5 mazes × 4 seeds (cliff: 20 seeds)", M, 6.5, W - 2 * M);
+  s.addNotes("HAYRI · 9:30–10:15\nThat was a single training run. For the comparison we ran every method 20 times: 5 different mazes × 4 seeds.\nHow we measured success: after training we let the agent play without randomness and compare its path with BFS. Since we know the correct answer exactly, this is an accuracy measure. We also measured how often the agent reached the goal during training (the chart on the right).\nThe random agent almost never reaches the goal on 31×31, even though it collects 8 times more data than Q-learning. Q-learning finds the shortest path in 20 out of 20 runs. But SARSA has a surprise: 60 and 65 on 31×31.");
 
   // 11 · main finding
   s = slide("ICERIK", SECTIONS[3]);
-  s.addText("Ana bulgu: SARSA uzun labirentte çöküyor", { placeholder: "title" });
-  img(s, "sarsa-cokus.png", M, 1.35, { w: 8.3, alt: "Grafik: 31x31 labirentte SARSA'nın başarı oranı eğitimin ortasında %97'den %0'a düşüyor, Q-learning %100'de kalıyor" });
-  stat(s, 9.25, 1.45, W - M - 9.25, 1.65, "7 / 20", "31×31 run'ında SARSA çöküyor: greedy yol G'ye varamıyor");
-  stat(s, 9.25, 3.3, W - M - 9.25, 1.65, "20 / 20", "31×31 run'ında Q-learning en kısa yolu buluyor");
-  text(s, "Tahminimiz “labirentte Q-learning ≈ SARSA” idi. Yanlış çıktı.", { x: 9.25, y: 5.2, w: W - M - 9.25, h: 0.9, fontSize: 16, italic: true, color: C.text2 });
-  s.addNotes("K2 · 10:15–11:00\nSürprize gelelim. Labirentte Q-learning ile SARSA'nın aynı sonucu vereceğini tahmin etmiştik, çünkü keşif oranı sonda çok küçülüyor. Yanılmışız.\nBu grafikte 31×31 bir labirentte iki yöntemin eğitimi var. İkisi de başta öğreniyor. SARSA yüzde 97'ye kadar çıkıyor, sonra 600. episode civarında birden çöküyor ve bir daha toparlanmıyor. Bu tek bir örnek değil: 20 run'ın 7'sinde oluyor. Aynı labirentlerde Q-learning hep başarılı.");
+  s.addText("Main finding: SARSA collapses in long mazes", { placeholder: "title" });
+  img(s, "sarsa-cokus.png", M, 1.35, { w: 8.3, alt: "Chart: on a 31x31 maze SARSA's success rate drops from 97% to 0% mid-training, Q-learning stays at 100%" });
+  stat(s, 9.25, 1.45, W - M - 9.25, 1.65, "7 / 20", "31×31 runs where SARSA collapses: the greedy path never reaches G");
+  stat(s, 9.25, 3.3, W - M - 9.25, 1.65, "20 / 20", "31×31 runs where Q-learning finds the shortest path");
+  text(s, "We predicted “Q-learning ≈ SARSA in mazes”. We were wrong.", { x: 9.25, y: 5.2, w: W - M - 9.25, h: 0.9, fontSize: 16, italic: true, color: C.text2 });
+  s.addNotes("HAYRI · 10:15–11:00\nNow the surprise. We predicted that Q-learning and SARSA would give the same result in mazes, because the exploration rate gets very small at the end. We were wrong.\nThis chart shows both methods training on a 31×31 maze. Both learn at first. SARSA climbs to 97 percent, then around episode 600 it suddenly collapses and never recovers. This is not a single case: it happens in 7 of 20 runs. On the same mazes Q-learning always succeeds.");
 
   // 12 · why
   s = slide("ICERIK", SECTIONS[3]);
-  s.addText("Neden? SARSA uzaktaki hedefi göremiyor", { placeholder: "title" });
-  img(s, "sarsa-cokus-politika.png", M, 1.3, { w: 7.0, alt: "Aynı labirentte iki politika: Q-learning 132 adımda G'ye varıyor, SARSA S'nin yakınında iki hücre arasında dönüyor" });
+  s.addText("Why? SARSA cannot see a distant goal", { placeholder: "title" });
+  img(s, "sarsa-cokus-politika.png", M, 1.3, { w: 7.0, alt: "Two policies on the same maze: Q-learning reaches G in 132 steps, SARSA cycles between two cells near S" });
   const tx = 7.95, tw = W - M - tx;
-  row(s, tx, 1.4, tw, "Hiç varamamak ≈ −1", "γ = 0.99 ile. Uzun bir yol da −1'e yaklaşır.", { h: 0.45 });
-  row(s, tx, 2.4, tw, "Q-learning en iyi yolu değerlendirir", "~130 adım → ≈ −0.47: döngüden açıkça iyi.", { h: 0.45 });
-  row(s, tx, 3.4, tw, "SARSA keşifli yolu değerlendirir", "ε ≈ 0.3 iken rastgele yürüyüş yüzlerce adım sürer → değer ≈ −1, hedef görünmez.", { h: 0.75 });
-  row(s, tx, 4.7, tw, "Döngüye girince veri kesilir", "G'ye bir daha ulaşamıyor, değerler düzelmiyor.", { h: 0.45 });
+  row(s, tx, 1.4, tw, "Never arriving ≈ −1", "With γ = 0.99. A long path also gets close to −1.", { h: 0.45 });
+  row(s, tx, 2.4, tw, "Q-learning values the best path", "~130 steps → ≈ −0.47: clearly better than a loop.", { h: 0.45 });
+  row(s, tx, 3.4, tw, "SARSA values the exploring path", "At ε ≈ 0.3 the random walk takes hundreds of steps → value ≈ −1, the goal is invisible.", { h: 0.75 });
+  row(s, tx, 4.7, tw, "Once in a loop, the data stops", "It never reaches G again, so the values never recover.", { h: 0.45 });
   const th = (t) => ({ text: t, options: { bold: true, color: C.text2, fill: { color: HEX.lt2 } } });
   s.addTable([
-    [th("Test: çöküşlü 2 labirent × 4 seed"), th("SARSA"), th("Q-learning")],
-    ["Temel (γ = 0.99)", "1 / 8", "8 / 8"],
-    [{ text: "γ = 0.999: ufuk 10 kat uzun", options: { bold: true } }, { text: "8 / 8", options: { bold: true } }, "8 / 8"],
-    [{ text: "ε daha erken düşüyor", options: { bold: true } }, { text: "8 / 8", options: { bold: true } }, "8 / 8"],
+    [th("Test: 2 collapse mazes × 4 seeds"), th("SARSA"), th("Q-learning")],
+    ["Baseline (γ = 0.99)", "1 / 8", "8 / 8"],
+    [{ text: "γ = 0.999: 10× longer horizon", options: { bold: true } }, { text: "8 / 8", options: { bold: true } }, "8 / 8"],
+    [{ text: "ε decays earlier", options: { bold: true } }, { text: "8 / 8", options: { bold: true } }, "8 / 8"],
   ], { x: M, y: 5.3, w: 7.0, colW: [3.8, 1.6, 1.6], fontSize: 14, color: HEX.dk1, rowH: 0.36, valign: "middle", margin: [0.03, 0.12, 0.03, 0.12], border: { type: "solid", pt: 1, color: "E7E7E7" }, objectName: name("tablo") });
-  s.addNotes("K2 · 11:00–12:00\nSoldaki resimde sonucu görüyorsunuz: Q-learning hedefe gidiyor, SARSA başlangıcın hemen yanında iki hücre arasında gidip geliyor. SARSA'nın değerlerinin ne kadar soluk olduğuna dikkat edin.\nNeden? Üçüncü slayttaki sayıları hatırlayın: hiç varamamak yaklaşık −1, uzun bir yol da −1'e yaklaşıyor. SARSA 'nasıl oynuyorsam' onu öğreniyor. Ajan hâlâ çok rastgele hamle yaparken, uzun labirentte o rastgele yürüyüş yüzlerce adım sürüyor. Bu kadar uzaktaki bir ödülün değeri neredeyse sıfıra iniyor ve ajan hedefi görmez hale geliyor. Bir döngüye girince de hedeften bir daha veri gelmiyor.\nBu açıklamayı test ettik: ajanın daha uzağı görmesini sağlayınca (γ = 0.999) ya da rastgeleliği daha erken azaltınca, çöküşün görüldüğü iki labirentte 8 run'ın 8'i de başarılı oldu (temel ayarla 1'i).");
+  s.addNotes("HAYRI · 11:00–12:00\nThe picture on the left shows the outcome: Q-learning goes to the goal, while SARSA moves back and forth between two cells right next to the start. Notice how pale SARSA's values are.\nWhy? Remember the numbers from slide 3: never arriving is about −1, and a long path also gets close to −1. SARSA learns 'the way I actually play'. While the agent still makes many random moves, that random walk takes hundreds of steps in a long maze. The value of a reward that far away shrinks almost to nothing, and the agent stops seeing the goal. Once it falls into a loop, no more data comes from the goal.\nWe tested this explanation: when we let the agent look further ahead (γ = 0.999) or reduced randomness earlier, all 8 runs on the two collapse mazes succeeded (only 1 of 8 with the baseline settings).");
 
   // 13 · cliff
   s = slide("ICERIK", SECTIONS[3]);
-  s.addText("Aynı özellik, ters sonuç: uçurumda SARSA kazanıyor", { placeholder: "title" });
-  img(s, "ucurum-yollar.png", M, 1.3, { w: W - 2 * M, alt: "Uçurum haritası: Q-learning kenardan 13 adım, SARSA bir sıra içeriden 15 adım" });
+  s.addText("Same property, opposite result on the cliff", { placeholder: "title" });
+  img(s, "ucurum-yollar.png", M, 1.3, { w: W - 2 * M, alt: "Cliff map: Q-learning along the edge in 13 steps, SARSA one row in, 15 steps" });
   const uw = (W - 2 * M - 2 * 0.3) / 3;
-  stat(s, M, 4.5, uw, 1.6, "0.066 / 0.352", "düşme / episode (SARSA / Q): 5 kat az", { bigSize: 30 });
-  stat(s, M + uw + 0.3, 4.5, uw, 1.6, "15 / 13 adım", "SARSA bir sıra içeriden gidiyor", { bigSize: 30 });
-  stat(s, M + 2 * (uw + 0.3), 4.5, uw, 1.6, "0.744 / 0.473", "ort. return, tüm eğitim (SARSA / Q)", { bigSize: 30 });
-  text(s, "On-policy keşfettiği gibi değerlendirir; off-policy en iyi oynasaydı ne olacağını değerlendirir.", { x: M, y: 6.3, w: W - 2 * M, h: 0.5, fontSize: 18, italic: true, color: C.text2 });
-  s.addNotes("K2 · 12:00–12:45\nİlginç olan şu: aynı özellik uçurumda SARSA'yı kazandırıyor. Uçuruma düşmek −1 ceza ve başa dönüş. SARSA rastgele bir adımın onu uçuruma düşürebileceğini hesaba katıyor ve bir sıra içeriden gidiyor: 2 adım uzun ama eğitimde 5 kat daha az düşüyor. Q-learning 'en iyi oynarsam kenar en kısası' diye doğru bir sonuca varıyor, ama eğitimde o kenarda yürürken düşüyor.\nTek cümle: on-policy keşfettiği gibi değerlendirir, off-policy en iyi oynasaydı ne olacağını.");
+  stat(s, M, 4.5, uw, 1.6, "0.066 / 0.352", "falls per episode (SARSA / Q): 5× fewer", { bigSize: 30 });
+  stat(s, M + uw + 0.3, 4.5, uw, 1.6, "15 / 13 steps", "SARSA walks one row away from the edge", { bigSize: 30 });
+  stat(s, M + 2 * (uw + 0.3), 4.5, uw, 1.6, "0.744 / 0.473", "mean return over training (SARSA / Q)", { bigSize: 30 });
+  text(s, "On-policy values the way it explores; off-policy values what would happen with the best play.", { x: M, y: 6.3, w: W - 2 * M, h: 0.5, fontSize: 18, italic: true, color: C.text2 });
+  s.addNotes("HAYRI · 12:00–12:45\nHere is the interesting part: the same property makes SARSA win on the cliff. Falling off the cliff costs −1 and sends you back to the start. SARSA takes into account that a random step could drop it off the cliff, so it walks one row in: 2 steps longer, but it falls 5 times less during training. Q-learning correctly concludes 'if I play perfectly, the edge is shortest', but it falls while walking along that edge during training.\nIn one sentence: on-policy values the way it explores; off-policy values what would happen with the best play.");
 
   // 14 · which is better
   s = slide("ICERIK", SECTIONS[3]);
-  s.addText("Hangi model daha iyi? Ölçüte bağlı", { placeholder: "title" });
+  s.addText("Which model is better? It depends on the measure", { placeholder: "title" });
   [
-    ["Eğitimden sonra en kısa yolu bilmek", "bizim amacımız", "Q-learning", HEX.accent1, "40 / 40 labirent run'ında optimal"],
-    ["Eğitim sırasında az hata yapmak", "gerçek robot, uçurum", "SARSA", HEX.accent2, "uçurumda 5 kat daha az düşme"],
-    ["Uzun yollu ortamda güvenilirlik", "büyük labirent", "Q-learning", HEX.accent1, "SARSA 31×31'de 7 / 20 run'da çöktü"],
+    ["Shortest path after training", "our goal", "Q-learning", HEX.accent1, "optimal in 40 / 40 maze runs"],
+    ["Few mistakes during training", "real robot, cliff", "SARSA", HEX.accent2, "5× fewer falls on the cliff"],
+    ["Reliability with long paths", "large maze", "Q-learning", HEX.accent1, "SARSA collapsed in 7 / 20 runs on 31×31"],
   ].forEach(([goal, sub, winner, color, why], i) => {
     const y = 1.5 + i * 1.3;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: M, y, w: W - 2 * M, h: 1.1, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2, width: 0.5 }, objectName: name("kart") });
@@ -382,30 +383,30 @@ function build() {
     text(s, winner, { x: 6.45, y: y + 0.2, w: 2.3, h: 0.7, fontSize: 22, bold: true, fontFace: THEME.headFontFace, valign: "middle" });
     text(s, why, { x: 8.85, y: y + 0.2, w: W - M - 9.1, h: 0.7, fontSize: 16, valign: "middle" });
   });
-  text(s, "Bizim problemimiz için Q-learning: ortam deterministik ve eğitim bitince keşif kapanıyor. Demo da Q-learning kullanıyor.", { x: M, y: 5.6, w: W - 2 * M, h: 0.8, fontSize: 18, color: C.text2 });
-  s.addNotes("K2 · 12:45–13:15\nYani 'hangisi daha iyi' sorusunun cevabı ortama ve ölçüte bağlı. Eğitimden sonra en kısa yolu bilmek istiyorsak, ki bizim amacımız bu, Q-learning. Eğitim sırasında hata yapmanın bedeli varsa, örneğin gerçek bir robotsa, SARSA. Uzun yollu ortamlarda ise Q-learning daha güvenilir.\nBizim problemimiz için Q-learning daha iyi: ortam deterministik ve eğitim bitince keşif kapanıyor.");
+  text(s, "For our problem, Q-learning: the environment is deterministic and exploration is switched off after training. The demo uses Q-learning too.", { x: M, y: 5.6, w: W - 2 * M, h: 0.8, fontSize: 18, color: C.text2 });
+  s.addNotes("HAYRI · 12:45–13:15\nSo the answer to 'which one is better' depends on the environment and on what we measure. If we want to know the shortest path after training, which is our goal, Q-learning. If mistakes during training are costly, for example with a real robot, SARSA. And in environments with long paths, Q-learning is more reliable.\nFor our problem Q-learning is better: the environment is deterministic and exploration is switched off once training ends.");
 
   // 15 · limits
   s = slide("ICERIK", SECTIONS[4]);
-  s.addText("Sınırlar ve sonraki adımlar", { placeholder: "title" });
+  s.addText("Limitations and next steps", { placeholder: "title" });
   const lw = 6.0;
-  row(s, M, 1.4, lw, "Yeni haritaya genelleşmez", "Ajan haritayı ezberler. Bir duvar eklenince baştan eğitim gerekir.", { h: 0.5 });
-  row(s, M, 2.4, lw, "Maliyeti yol uzunluğu belirler", "15×15'te ~0.1 M, 31×31'de ~1 M geçiş. Sağdaki grafik: yol uzadıkça öğrenme süresi uzuyor.", { h: 0.75 });
-  row(s, M, 3.65, lw, "Hiperparametreye duyarlı", "31×31'de 1000 episode ile 20 run'ın yalnızca 11'i optimal. γ'nın ufku SARSA'yı çökertti.", { h: 0.75 });
-  row(s, M, 4.9, lw, "Harita biliniyorsa BFS hep daha iyi", "RL'nin değeri, modelin bilinmediği yerde.", { h: 0.45 });
+  row(s, M, 1.4, lw, "Does not generalise to new maps", "The agent memorises the map. Add one wall and it must be retrained.", { h: 0.5 });
+  row(s, M, 2.4, lw, "Path length drives the cost", "~0.1 M transitions on 15×15, ~1 M on 31×31. Right: the longer the path, the longer learning takes.", { h: 0.75 });
+  row(s, M, 3.65, lw, "Sensitive to hyperparameters", "On 31×31 with 1000 episodes only 11 of 20 runs are optimal. γ's horizon made SARSA collapse.", { h: 0.75 });
+  row(s, M, 4.9, lw, "With a known map, BFS always wins", "RL is valuable where the model is unknown.", { h: 0.45 });
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: M, y: 5.85, w: lw, h: 0.85, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2, width: 0.5 }, objectName: name("kart") });
-  text(s, [{ text: "Sonraki adım: ", options: { bold: true, color: C.text2 } }, { text: "DQN (Q-table yerine sinir ağı, haritalar arası genelleme), Expected SARSA, kaygan zemin" }], { x: M + 0.25, y: 5.92, w: lw - 0.5, h: 0.72, fontSize: 15, valign: "middle" });
-  img(s, "olcekleme.png", 6.95, 2.3, { w: W - M - 6.95, alt: "Saçılım grafiği: BFS yol uzunluğu arttıkça kalıcı optimal episode artıyor" });
-  s.addNotes("K2 · 13:15–14:00\nSınırlarımız: Bu ajan bir haritayı ezberliyor; bir duvar ekleseniz baştan öğrenmesi gerekir. Harita büyüdükçe, özellikle yol uzadıkça, maliyet artıyor: sağdaki grafikte yol uzunluğu ile öğrenme süresi neredeyse doğrusal. Ayarlara duyarlı: episode sayısı ya da keşif takvimi yanlışsa ajan döngüde kalıyor. Ve haritayı biliyorsanız BFS her zaman daha iyi; RL'nin değeri haritanın bilinmediği yerde.\nSonraki adım olarak tabloyu bir sinir ağıyla değiştirmek, yani DQN, ajanın farklı haritalara genelleşmesini sağlayabilir. Orada ön işleme (kodlama, ödül ölçeği) gerçekten kritik hale gelir.");
+  text(s, [{ text: "Next: ", options: { bold: true, color: C.text2 } }, { text: "DQN (a neural network instead of the Q-table, generalising across maps), Expected SARSA, slippery floors" }], { x: M + 0.25, y: 5.92, w: lw - 0.5, h: 0.72, fontSize: 15, valign: "middle" });
+  img(s, "olcekleme.png", 6.95, 2.3, { w: W - M - 6.95, alt: "Scatter plot: the episode where the path stays optimal grows with the BFS path length" });
+  s.addNotes("HAYRI · 13:15–14:00\nOur limitations: this agent memorises one map; add a single wall and it has to learn again. The cost grows with the map, especially with the path length: in the chart on the right, path length and learning time are almost linear. It is sensitive to settings: with the wrong episode count or exploration schedule the agent stays in a loop. And if you know the map, BFS is always better; RL is valuable where the map is unknown.\nAs a next step, replacing the table with a neural network, i.e. DQN, could let the agent generalise to different maps. That is where preprocessing (encoding, reward scale) becomes truly critical.");
 
   // 16 · questions
   s = slide("BASLIK", SECTIONS[4]);
-  s.addText("Teşekkürler · Sorular", { placeholder: "title" });
-  s.addText("Haritayı bilmeyen ajan en kısa yolu deneyerek bulabiliyor.\nHangi yöntemin daha iyi olduğu ise neyi ölçtüğümüze bağlı.", { placeholder: "body" });
+  s.addText("Thank you · Questions", { placeholder: "title" });
+  s.addText("An agent without the map can find the shortest path by trying.\nWhich method is better depends on what we measure.", { placeholder: "body" });
   pathRow(s, M + 0.2, 5.55);
   valueCard(s);
   text(s, "github.com/hayriakyldz07/rl-route-planning", { x: M + 0.2, y: 6.35, w: 7.3, h: 0.4, fontSize: 16, color: C.background2 });
-  s.addNotes("K2 · 14:00–15:00 (soru-cevap)\nOlası sorular ve kısa cevaplar (ayrıntı: docs/rapor.md §7.3):\n• Neden BFS kullanmıyorsunuz? Harita biliniyorsa BFS daha iyi; biz bilinmeyen durumu çözüyoruz, BFS hakem.\n• Veri setiniz ne? Ortamlar + ajanın topladığı geçişler (31×31'de run başına ~1 M).\n• Ölçekleme yaptınız mı? Ödüller baştan [−1, +1]'de; tabular Q'da ölçek politikayı değiştirmez, DQN'de değiştirirdi.\n• Neden sadece iki algoritma? Tabular RL'nin iki temel yöntemi, tam bir noktada ayrılıyorlar; farkı iki ortamda 20'şer run ile ölçtük. Sonraki aday Expected SARSA.\n• SARSA'yı labirentte düzeltebilir misiniz? Evet: γ = 0.999 ya da daha erken düşen ε ile 8/8.\n• Yeni haritada çalışır mı? Hayır, baştan eğitim gerekir; çözüm DQN gibi genelleşen yöntemler.\n• Şans eseri olabilir mi? Her sonuç 20 run'dan; medyan ve en kötü değer birlikte.");
+  s.addNotes("HAYRI · 14:00–15:00 (Q&A; both answer, Mustafa takes data / preprocessing questions)\nLikely questions and short answers (details: docs/rapor.md §7.3):\n• Why not just use BFS? With a known map BFS is better; we solve the unknown-map case, and BFS is the referee.\n• What is your data set? The environments + the transitions the agent collects (~1 M per run on 31×31).\n• Did you scale the data? Rewards are in [−1, +1] by design; in tabular Q scaling does not change the policy, in DQN it would.\n• Why only two algorithms? They are the two core tabular RL methods and differ at exactly one point; we measured that difference in two environments with 20 runs each. The next candidate is Expected SARSA.\n• Can you fix SARSA in mazes? Yes: with γ = 0.999 or an earlier ε decay, 8/8.\n• Does it work on a new map? No, it must be retrained; the fix is a generalising method such as DQN.\n• Could it be luck? Every result comes from 20 runs; we report the median and the worst case together.");
 }
 
 async function main() {

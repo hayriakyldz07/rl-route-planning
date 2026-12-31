@@ -27,7 +27,7 @@ from routeplan.mazegen import generate_maze
 from routeplan.train import TrainingSetup, normalize_config, train_loop
 
 SIZES = (9, 15, 31)
-LOOPS = {"Tek yol": 0.0, "Az döngü": 0.05, "Çok döngü": 0.25}
+LOOPS = {"Single path": 0.0, "Few loops": 0.05, "Many loops": 0.25}
 # Episodes per (size, loop_ratio): the smallest candidate that is 20/20 optimal (5 mazes x
 # 4 agent seeds) with the next candidate 20/20 as well, plus one step of margin.
 # Measured by docs/experiments/scripts/demo_episodes.py, see
@@ -180,27 +180,27 @@ def film_frames(snapshots: list[Snapshot], bfs_length: int, min_frames: int = 3)
     first_reach = next((i for i, s in enumerate(snapshots) if s.reached), None)
     first_opt = next((i for i, o in enumerate(optimal) if o), None)
 
-    picks: list[tuple[int, str]] = [(0, "kayıp")]
+    picks: list[tuple[int, str]] = [(0, "lost")]
     before = range(1, first_reach if first_reach is not None else n)
     if len(before) >= 2:
         for frac in (1 / 3, 2 / 3):
-            picks.append((before[int(frac * len(before))], "değer yayılıyor"))
+            picks.append((before[int(frac * len(before))], "values spreading"))
     if first_reach is not None:
-        picks.append((first_reach, "ilk varış"))
+        picks.append((first_reach, "first arrival"))
         end = first_opt if first_opt is not None else n
         long = [i for i in range(first_reach + 1, end)
                 if snapshots[i].reached and snapshots[i].length > bfs_length]
         if long:
-            picks.append((long[len(long) // 2], "uzun yol"))
+            picks.append((long[len(long) // 2], "longer path"))
         broke = next((i for i in range(first_reach + 1, n) if not snapshots[i].reached), None)
         if broke is not None:
-            picks.append((broke, "bozuldu"))
+            picks.append((broke, "broke"))
     if first_opt is not None:
-        picks.append((first_opt, "ilk optimal"))
+        picks.append((first_opt, "first optimal"))
         stable = next((i for i in range(n) if all(optimal[i:])), None)
         if stable is not None:
-            picks.append((stable, "kalıcı optimal"))
-    picks.append((n - 1, "son"))
+            picks.append((stable, "stays optimal"))
+    picks.append((n - 1, "final"))
 
     labels: dict[int, list[str]] = {}
     for i, label in picks:
@@ -209,7 +209,7 @@ def film_frames(snapshots: list[Snapshot], bfs_length: int, min_frames: int = 3)
             labels[i].append(label)
     if len(labels) < min_frames:
         for i in np.linspace(0, len(snapshots) - 1, min_frames).round().astype(int):
-            labels.setdefault(int(i), ["ara"])
+            labels.setdefault(int(i), ["between"])
     return [Frame(snapshots[i], " · ".join(labels[i])) for i in sorted(labels)]
 
 
@@ -298,7 +298,7 @@ def grid_html(grid_map: GridMap, q: np.ndarray | None = None, path: list[Cell] |
                     fg = "#ffffff" if shade > 0.55 else plots.INK
                 else:
                     bg, text = UNVISITED, "·"
-                    title += "  (hiç güncellenmedi)"
+                    title += "  (never updated)"
             if cell in on_path and cell not in grid_map.walls:
                 extra = f"box-shadow:inset 0 0 0 {ring}px {PATH_MARK};"
             if cell == grid_map.start:
@@ -326,8 +326,8 @@ def free_cells(grid_map: GridMap) -> int:
 
 
 def path_caption(snapshot: Snapshot, bfs_length: int) -> str:
-    """'ep 361 · 60 adım' or 'ep 41 · G'ye varamıyor': the same numbers as the page."""
-    reach = f"{snapshot.length} adım" if snapshot.reached else "G'ye varamıyor"
+    """'ep 361 · 60 steps' or 'ep 41 · does not reach G': the same numbers as the page."""
+    reach = f"{snapshot.length} steps" if snapshot.reached else "does not reach G"
     return f"ep {snapshot.episode + 1:,} · {reach}"
 
 
@@ -411,7 +411,7 @@ def value_frame_figure(grid_map: GridMap, q: np.ndarray | None, path: list[Cell]
 
 def film_strip_figure(run: DemoRun, frames: list[Frame], norm: Normalize, ncols: int = 4,
                       panel_in: float = 2.8, fontsize: float = 11) -> Figure:
-    """The page's film strip as one figure: phase label and 'ep N · X adım' over each frame."""
+    """The page's film strip as one figure: phase label and 'ep N · X steps' over each frame."""
     rows = -(-len(frames) // ncols)
     fig = plots._new_figure(ncols * panel_in, rows * (panel_in + 0.6))
     axes = fig.subplots(rows, ncols, squeeze=False).ravel()

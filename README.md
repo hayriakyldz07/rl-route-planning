@@ -7,6 +7,8 @@
 > python -m routeplan.train --config configs/8x8.yaml
 > python -m routeplan.evaluate --run runs/<id>      # exit 0 = optimal
 > streamlit run dashboard/app.py                     # sidebar menu: 🎬 Demo
+> streamlit run streamlit_app.py                     # opens on the live demo
+> python -m http.server -d web 8000                  # static browser demo (published on GitHub Pages)
 > ```
 
 Grid haritalarında ve labirentlerde başlangıçtan (**S**) hedefe (**G**) en kısa yolu **tabular Q-learning** (ve SARSA) ile öğrenen bir ajan. Ajanın bulduğu yol, BFS ile hesaplanan gerçek en kısa yolla birebir karşılaştırılır. Proje aynı zamanda bir RL öğrenme çalışmasıdır. Her kararın gerekçesi, her kavramın açıklaması ve her deneyin sonucu Türkçe olarak [docs/](docs/) altında bulunur.
@@ -143,14 +145,23 @@ Tarayıcıda http://localhost:8501 açılır. Dashboard salt-okunurdur: `runs/` 
 
 ### 4. Canlı demo sayfası
 ```powershell
-streamlit run dashboard/app.py     # kenar çubuğundaki sayfa menüsünden: 🎬 Demo
+streamlit run streamlit_app.py     # demo ile açılır; ikinci sayfa eğitim dashboard'u
+streamlit run dashboard/app.py     # eski yol: kenar çubuğundaki sayfa menüsünden 🎬 Demo
 ```
-Sunum için hazırlanan sayfa. Akış: boyut (9 / 15 / 31) ve döngü (Tek yol / Az döngü / Çok döngü) seçilir → **🎲 Ortam oluştur** rastgele bir labirent üretir (ekranda "Labirent #N" ve BFS uzunluğu) → **▶ En kısa rotayı bul** ajanı eğitir → animasyon, öğrenmenin evrelerini gösteren film şeridi ve "Ajan X adım · BFS Y adım".
+Sunum için hazırlanan sayfa. Sunum İngilizce olduğu için sayfanın ve dashboard'un arayüzü İngilizcedir. Akış: boyut (9 / 15 / 31) ve döngü (Single path / Few loops / Many loops) seçilir → **🎲 New maze** rastgele bir labirent üretir (ekranda "Maze #N" ve BFS uzunluğu) → **▶ Find the shortest route** ajanı eğitir → animasyon, öğrenmenin evrelerini gösteren film şeridi ve "Agent X steps · BFS Y steps".
 
 - Bu, dashboard'da eğitim yapan **tek** yerdir. Eğitim bellekte yapılır, `runs/` altına hiçbir şey yazılmaz. CLI ile aynı eğitim kodu (`train_loop`) kullanılır ([ADR 0018](docs/decisions/0018-canli-demo-sayfasi.md)).
 - Episode sayıları her (boyut, döngü) seçeneği için 20/20 optimal verecek şekilde ölçüldü ([deney](docs/experiments/2026-12-22-demo-episodes.md)). Eğitim süresi: 9×9 ~0.2 sn, 15×15 ~1 sn, 31×31 4–8 sn.
-- Labirent numarası "Labirent no" alanından elle girilebilir. Provada denenen labirent sunumda aynen tekrarlanır (ajan seed'i sabit, 42).
+- Labirent numarası "Maze number" alanından elle girilebilir. Provada denenen labirent sunumda aynen tekrarlanır (ajan seed'i sabit, 42).
 - Projeksiyonda tarayıcıyı tam ekran açın (F11). 1366×768 gibi alçak ekranlarda 31×31 ızgara için yakınlaştırmayı %80–90'a indirin.
+
+### Web sayfası (GitHub Pages)
+Sunumda kullanılan sayfa, demonun **statik tarayıcı sürümüdür**: [`web/`](web/) (`index.html`, `app.js`, `routeplan.js`). Sunucu, Python ve bağımlılık gerekmez. Labirent üretimi, numpy'nin rastgele sayı üreteci (SeedSequence + PCG64) ve Q-learning döngüsü JavaScript'e birebir taşındı. Aynı labirent no ve ayarlarla Python demosuyla **bit düzeyinde aynı** sonucu verir: "Maze #1" slaytlardaki labirenttir, ilk varış ep 361, 60 adım. Bunu [`tests/test_web_parity.py`](tests/test_web_parity.py) denetler (Node gerekir; yoksa test atlanır). Tarayıcıda eğitim çok hızlıdır: 31×31 ~0.3 sn.
+
+- Yerelde açmak: `python -m http.server -d web 8000` → <http://localhost:8000> (ES modülleri `file://` ile açılmaz).
+- Adres çubuğu ayarları tutar, ör. `#size=31&loops=0&maze=1`. Prova edilen labirent bu bağlantıyla aynen açılır.
+- Yayınlama: [`.github/workflows/pages.yml`](.github/workflows/pages.yml), `main`'e `web/` altında bir değişiklik push edildiğinde sayfayı yeniden yayınlar. Repo sahibinin bir kez yapması gereken: **Settings → Pages → Source: GitHub Actions**. Adres: <https://hayriakyldz07.github.io/rl-route-planning/>.
+- Streamlit sürümü yerel yedek olarak durur: `streamlit run streamlit_app.py` (demo ile açılır, ikinci sayfa eğitim dashboard'u).
 
 ### Config
 ```yaml

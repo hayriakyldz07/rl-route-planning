@@ -35,7 +35,7 @@ SCALING_CSV = ROOT / "docs" / "experiments" / "data" / "2026-12-22-olcekleme.csv
 FONT = 12  # slide text: larger than the run PNGs (8 pt)
 TICK = 11
 COLORS = {"random": "#8c8c8c", "q_learning": plots.SERIES, "sarsa": demo.PATH_MARK}
-LABELS = {"random": "Rastgele ajan", "q_learning": "Q-learning", "sarsa": "SARSA"}
+LABELS = {"random": "Random agent", "q_learning": "Q-learning", "sarsa": "SARSA"}
 DEMO_MAZE = (0.05, 1)  # loop ratio, maze seed: the page's default maze ("Labirent #1")
 COLLAPSE = (5, 0)  # maze seed, agent seed of the traced SARSA collapse (31x31)
 
@@ -61,15 +61,15 @@ def _free(grid_map: GridMap) -> int:
 
 
 def map_set() -> None:
-    names = {"4x4.txt": "Izgara 4×4", "8x8.txt": "Izgara 8×8",
-             "maze-15x15-s1-l05.txt": "Labirent 15×15", "maze-31x31-s1-l05.txt": "Labirent 31×31",
-             "cliff-4x12.txt": "Uçurum 4×12"}
+    names = {"4x4.txt": "Grid 4×4", "8x8.txt": "Grid 8×8",
+             "maze-15x15-s1-l05.txt": "Maze 15×15", "maze-31x31-s1-l05.txt": "Maze 31×31",
+             "cliff-4x12.txt": "Cliff 4×12"}
     maps = [load_map(ROOT / "maps" / n) for n in names]
     fig = plots._new_figure(15, 3.6)
     axes = fig.subplots(1, len(maps), gridspec_kw={"width_ratios": [1, 1, 1, 1, 1.9]})
     for ax, m, title in zip(axes, maps, names.values()):
         demo.draw_grid(ax, m, fontsize=FONT)
-        ax.set_title(f"{title}\n{_free(m)} serbest hücre · BFS {shortest_path_length(m)}",
+        ax.set_title(f"{title}\n{_free(m)} free cells · BFS {shortest_path_length(m)}",
                      loc="left", color=plots.INK, fontsize=FONT, linespacing=1.4)
     _save(fig, "harita-seti.png")
 
@@ -91,8 +91,8 @@ def demo_run(size: int) -> demo.DemoRun:
     return demo.train_in_memory(demo.make_maze(size, loop, maze_seed), episodes)
 
 
-LEGEND_TEXT = ("renk: hücrenin en iyi hamlesinin Q değeri (koyu = G'ye yakın, yüksek; skala "
-               "bütün karelerde aynı) · gri: hiç güncellenmedi · turuncu çerçeve: greedy yol (ε = 0)")
+LEGEND_TEXT = ("colour: Q value of the cell's best move (dark = close to G, high; same scale "
+               "in every frame) · grey: never updated · orange outline: greedy path (ε = 0)")
 
 
 def film_strips() -> None:
@@ -103,8 +103,8 @@ def film_strips() -> None:
         fig = demo.film_strip_figure(run, frames, norm, ncols=4,
                                      panel_in=3.4 if size == 15 else 3.8, fontsize=FONT)
         fig.supxlabel(LEGEND_TEXT, color=plots.INK_2, fontsize=TICK)
-        fig.suptitle(f"Labirent #{DEMO_MAZE[1]} · {size}×{size} · BFS {run.bfs_length} adım · "
-                     f"{run.episodes:,} episode Q-learning", x=0.01, ha="left",
+        fig.suptitle(f"Maze #{DEMO_MAZE[1]} · {size}×{size} · BFS {run.bfs_length} steps · "
+                     f"{run.episodes:,} episodes of Q-learning", x=0.01, ha="left",
                      color=plots.INK, fontsize=FONT + 1)
         _save(fig, f"film-seridi-{size}x{size}.png")
 
@@ -113,10 +113,10 @@ def value_gif() -> None:
     run = demo_run(15)
     norm = demo.value_norm(run.snapshots, run.grid_map, run.q_init)
     path = demo.save_gif(run, norm, OUT / "deger-yayilmasi-15x15.gif")
-    print(f"  {path.relative_to(ROOT)} ({len(run.snapshots)} kare)")
+    print(f"  {path.relative_to(ROOT)} ({len(run.snapshots)} frames)")
     last = run.snapshots[-1]
     fig = demo.value_frame_figure(run.grid_map, last.q, last.path, norm, run.q_init,
-                                  title=f"Son kare · {demo.path_caption(last, run.bfs_length)} "
+                                  title=f"Last frame · {demo.path_caption(last, run.bfs_length)} "
                                         f"· BFS {run.bfs_length}")
     _save(fig, "deger-yayilmasi-15x15-son.png")
 
@@ -126,8 +126,8 @@ def value_gif() -> None:
 
 def read_compare() -> list[dict]:
     if not COMPARE_CSV.exists():
-        raise SystemExit(f"{COMPARE_CSV.relative_to(ROOT)} yok: önce algo_compare.py'yi "
-                         "--csv ile çalıştırın (docs/experiments/2026-12-24-algoritma-karsilastirma.md)")
+        raise SystemExit(f"{COMPARE_CSV.relative_to(ROOT)} is missing: run algo_compare.py "
+                         "with --csv first (docs/experiments/2026-12-24-algoritma-karsilastirma.md)")
     with open(COMPARE_CSV, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
@@ -165,14 +165,14 @@ def algo_compare() -> None:
     _bars(left, ["15×15", "31×31"],
           {a: [share(s, a, "final_optimal") for s in mazes] for a in ("q_learning", "sarsa")},
           ".0f")
-    left.set_title("Eğitim sonunda greedy yol = BFS\n(20 run'ın yüzdesi; rastgele ajanın "
-                   "politikası yok)", loc="left", color=plots.INK, fontsize=FONT)
+    left.set_title("Greedy path = BFS after training\n(% of 20 runs; the random agent "
+                   "has no policy)", loc="left", color=plots.INK, fontsize=FONT)
     settings = ["maze-15", "maze-31", "cliff"]
-    _bars(right, ["15×15", "31×31", "Uçurum"],
+    _bars(right, ["15×15", "31×31", "Cliff"],
           {a: [share(s, a, "success_last") for s in settings]
            for a in ("random", "q_learning", "sarsa")}, ".0f")
-    right.set_title("Eğitimin son 100 episode'unda hedefe varma\n(ε ile, keşif dahil; 20 run "
-                    "ortalaması, %)", loc="left", color=plots.INK, fontsize=FONT)
+    right.set_title("Goal reached in the last 100 training episodes\n(with ε, exploration "
+                    "included; mean of 20 runs, %)", loc="left", color=plots.INK, fontsize=FONT)
     right.legend(frameon=False, fontsize=TICK, labelcolor=plots.INK, loc="upper left",
                  bbox_to_anchor=(1.0, 1.0))
     _save(fig, "algo-karsilastirma.png")
@@ -208,14 +208,14 @@ def sarsa_collapse() -> None:
                      va="center", fontsize=FONT, color=plots.INK)
     sarsa_success = plots.moving_average([e["success"] for e in runs["sarsa"][2]], window)
     collapse_ep = int(np.argmax(sarsa_success[300:] < 0.5)) + 300 + 1
-    top.annotate(f"çöküş: ep ~{collapse_ep}, ε ≈ "
+    top.annotate(f"collapse: ep ~{collapse_ep}, ε ≈ "
                  f"{runs['sarsa'][2][collapse_ep - 1]['epsilon']:.2f}",
                  (collapse_ep, 50), xytext=(30, 25), textcoords="offset points", fontsize=TICK,
                  color=plots.INK, arrowprops={"arrowstyle": "-", "color": plots.INK_2, "lw": 1})
     top.set_ylim(0, 105)
-    top.set_ylabel("Hedefe varan\nepisode (%)")
-    top.set_title(f"31×31 labirent #{maze_seed}, ajan seed'i {seed} · BFS "
-                  f"{runs['sarsa'][1].bfs_length} adım · {window} episode'luk hareketli ortalama",
+    top.set_ylabel("Episodes reaching\nthe goal (%)")
+    top.set_title(f"31×31 maze #{maze_seed}, agent seed {seed} · BFS "
+                  f"{runs['sarsa'][1].bfs_length} steps · {window}-episode moving average",
                   loc="left", color=plots.INK_2, fontsize=TICK)
     eps = [e["epsilon"] for e in runs["sarsa"][2]]
     bottom.plot(np.arange(1, len(eps) + 1), eps, color=plots.INK_2, linewidth=2)
@@ -239,7 +239,7 @@ def sarsa_collapse() -> None:
         demo.draw_grid(ax, grid_map, qs[a], greedy, norm, fontsize=FONT)
         reached = greedy[-1] == grid_map.goal
         if reached:
-            what = f"{len(greedy) - 1} adım (BFS {setup.bfs_length})"
+            what = f"{len(greedy) - 1} steps (BFS {setup.bfs_length})"
         else:
             seen: dict[Cell, int] = {}
             start = 0
@@ -249,10 +249,10 @@ def sarsa_collapse() -> None:
                     break
                 seen[cell] = i
             cycle = len(set(greedy[start:]))
-            what = f"{start} adım sonra {cycle} hücre arasında dönüyor, G'ye varamıyor"
+            what = f"after {start} steps it cycles between {cycle} cells, never reaches G"
         ax.set_title(f"{LABELS[a]} · {what}", loc="left", color=plots.INK, fontsize=FONT)
-    fig.supxlabel("renk: max Q, iki panelde aynı skala (koyu = yüksek) · turuncu çerçeve: "
-                  "eğitim sonundaki greedy yol", color=plots.INK_2, fontsize=TICK)
+    fig.supxlabel("colour: max Q, same scale in both panels (dark = high) · orange outline: "
+                  "greedy path at the end of training", color=plots.INK_2, fontsize=TICK)
     _save(fig, "sarsa-cokus-politika.png")
 
 
@@ -277,10 +277,10 @@ def cliff_paths() -> None:
         edge = sum(_next_to_cliff(grid_map, p) and _next_to_cliff(grid_map, n)
                    for p, n in zip(path, path[1:]))
         demo.draw_grid(ax, grid_map, path=path, fontsize=FONT)
-        ax.set_title(f"{LABELS[a]} · {len(path) - 1} adım · uçurum kenarında {edge} adım",
+        ax.set_title(f"{LABELS[a]} · {len(path) - 1} steps · {edge} steps along the cliff edge",
                      loc="left", color=plots.INK, fontsize=FONT)
-    fig.supxlabel(f"seed {cfg['seed']} · {cfg['episodes']:,} episode · sabit ε = "
-                  f"{cfg['epsilon']['start']} · ~ uçurum: −1 ve S'ye dönüş · BFS 13",
+    fig.supxlabel(f"seed {cfg['seed']} · {cfg['episodes']:,} episodes · constant ε = "
+                  f"{cfg['epsilon']['start']} · ~ cliff: −1 and back to S · BFS 13",
                   color=plots.INK_2, fontsize=TICK)
     _save(fig, "ucurum-yollar.png")
 
@@ -303,13 +303,13 @@ def scaling() -> None:
         ax.scatter([int(r["bfs_length"]) for r in ok], [int(r["stable_optimal"]) for r in ok],
                    s=46, marker=marker, color=plots.SERIES, alpha=0.75,
                    edgecolors=plots.SURFACE, linewidths=1.5, label=f"{size}×{size}")
-    ax.set_xlabel("En kısa yolun uzunluğu (BFS, adım)")
-    ax.set_ylabel("Kalıcı optimal episode")
+    ax.set_xlabel("Shortest path length (BFS, steps)")
+    ax.set_ylabel("Episode where it stays optimal")
     ax.set_xlim(left=0)
     ax.set_ylim(bottom=0)
     ax.legend(frameon=False, fontsize=TICK, labelcolor=plots.INK, loc="upper left")
-    ax.set_title(f"Q-learning, {len(rows) - missing} run: 2 boyut × 3 döngü oranı × 5 labirent "
-                 f"× 4 seed\n(sonda optimal olmayan {missing} run gösterilmedi)",
+    ax.set_title(f"Q-learning, {len(rows) - missing} runs: 2 sizes × 3 loop ratios × 5 mazes "
+                 f"× 4 seeds\n({missing} runs not optimal at the end are not shown)",
                  loc="left", color=plots.INK_2, fontsize=TICK)
     _save(fig, "olcekleme.png")
 
@@ -324,8 +324,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", nargs="+", choices=list(FIGURES), help="figures to make")
     args = parser.parse_args(argv)
     if "karsilastirma" in (args.only or FIGURES) and not COMPARE_CSV.exists():
-        print(f"error: {COMPARE_CSV.relative_to(ROOT)} yok: önce "
-              "docs/experiments/scripts/algo_compare.py --csv ile çalıştırın", file=sys.stderr)
+        print(f"error: {COMPARE_CSV.relative_to(ROOT)} is missing: run "
+              "docs/experiments/scripts/algo_compare.py --csv first", file=sys.stderr)
         return 2
     OUT.mkdir(parents=True, exist_ok=True)
     for name in args.only or FIGURES:

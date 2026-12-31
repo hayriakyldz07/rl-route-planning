@@ -37,7 +37,7 @@ CSS = """
 .demo-frame-label {font-weight: 650; font-size: 1.05rem; margin-bottom: 0;}
 </style>
 """
-SPEEDS = {"Hızlı": 0.08, "Normal": 0.25, "Yavaş": 0.6}
+SPEEDS = {"Fast": 0.08, "Normal": 0.25, "Slow": 0.6}
 # Height left for the animated grid: the window minus the controls and the result lines
 # above it (measured in the browser, step 4), so the goal row stays on screen.
 GRID_HEIGHT = "calc(100vh - 500px)"
@@ -63,9 +63,9 @@ def train(maze, key: tuple, episodes: int, slot) -> None:
 
     def progress(done: int, total: int) -> None:
         if done % step == 0 or done == total:
-            slot.progress(done / total, text=f"Eğitiliyor… episode {done:,} / {total:,}")
+            slot.progress(done / total, text=f"Training… episode {done:,} / {total:,}")
 
-    slot.progress(0.0, text="Eğitiliyor…")
+    slot.progress(0.0, text="Training…")
     st.session_state.run = demo.train_in_memory(maze, episodes, progress=progress)
     st.session_state.run_key = key
     slot.empty()
@@ -76,11 +76,11 @@ def legend_html() -> str:
         return f"<span class='chip' style='background:{color};{extra}'></span>"
 
     rows = [
-        (chip("#0e3d7e"), "yüksek değer (G'ye yakın)"),
-        (chip("#cce3fd"), "düşük değer (G'den uzak)"),
-        (chip(demo.UNVISITED), "hiç güncellenmedi"),
-        (chip("#ffffff", f"box-shadow:inset 0 0 0 3px {demo.PATH_MARK};"), "greedy yol (ε = 0)"),
-        (chip(plots.CELL_WALL), "duvar"),
+        (chip("#0e3d7e"), "high value (close to G)"),
+        (chip("#cce3fd"), "low value (far from G)"),
+        (chip(demo.UNVISITED), "never updated"),
+        (chip("#ffffff", f"box-shadow:inset 0 0 0 3px {demo.PATH_MARK};"), "greedy path (ε = 0)"),
+        (chip(plots.CELL_WALL), "wall"),
     ]
     return ("<div class='demo-legend' style='line-height:1.9'>"
             + "<br>".join(f"{c}{t}" for c, t in rows) + "</div>")
@@ -90,31 +90,32 @@ def frame_caption(run: demo.DemoRun, snap: demo.Snapshot) -> str:
     mask = demo.updated_mask(run.grid_map, snap.q, run.q_init)
     updated = sum(bool(mask[cell]) for cell in demo._shown_cells(run.grid_map))
     total = len(demo._shown_cells(run.grid_map))
-    greedy = f"**{snap.length} adım**" if snap.reached else "**hedefe varamıyor**"
+    greedy = f"**{snap.length} steps**" if snap.reached else "**does not reach the goal**"
     eps = f" · ε = {snap.epsilon:.2f}" if snap.epsilon is not None else ""
     return (f"Episode **{snap.episode + 1:,}** / {run.episodes:,}{eps}  \n"
-            f"Greedy yol: {greedy} · BFS {run.bfs_length}  \n"
-            f"Güncellenmiş hücre: {updated} / {total}")
+            f"Greedy path: {greedy} · BFS {run.bfs_length}  \n"
+            f"Updated cells: {updated} / {total}")
 
 
 def result_banner(run: demo.DemoRun) -> None:
     if run.outcome == "optimal":
-        text = f"✅ Ajan {run.length} adım · BFS {run.bfs_length} adım — en kısa yol bulundu"
+        text = f"✅ Agent {run.length} steps · BFS {run.bfs_length} steps — shortest path found"
     elif run.outcome == "longer":
-        text = f"⚠️ Ajan {run.length} adım · BFS {run.bfs_length} adım"
+        text = f"⚠️ Agent {run.length} steps · BFS {run.bfs_length} steps"
     else:
-        text = f"❌ Ajan hedefe varamıyor · BFS {run.bfs_length} adım"
+        text = f"❌ Agent does not reach the goal · BFS {run.bfs_length} steps"
     st.markdown(f"<div class='demo-banner'>{text}</div>", unsafe_allow_html=True)
-    st.caption(f"{run.episodes:,} episode · {run.duration_s:.1f} sn · "
-               f"{run.env_steps:,} ortam adımı, yani o kadar (s, a, r, s′) geçişi toplandı")
+    st.caption(f"{run.episodes:,} episodes · {run.duration_s:.1f} s · "
+               f"{run.env_steps:,} environment steps, i.e. that many (s, a, r, s′) transitions collected")
     if run.outcome == "longer":
-        st.info("**Neredeyse eşit iki yol.** Labirentte uzunlukları birbirine çok yakın iki "
-                f"rota var. Ajan, az uğradığı kısa koridoru yeterince denemediği için biraz uzun "
-                f"ama iyi bildiği yolu seçti ({run.length - run.bfs_length} adım fazla). Daha uzun "
-                "eğitim bunu düzeltmez; ölçekleme deneyinin 5. bulgusu.")
+        st.info("**Two nearly equal paths.** The maze has two routes of almost the same length. "
+                "The agent rarely visited the shorter corridor, so it picked the slightly longer "
+                f"route it knows well ({run.length - run.bfs_length} extra steps). Longer training "
+                "does not fix this (finding 5 of the scaling experiment).")
     elif run.outcome == "loop":
-        st.warning(f"Greedy politika döngüde: {run.length} adımda (`max_steps`) kesildi. Değer "
-                   "dalgası henüz S'ye ulaşmadı; bu labirent için episode bütçesi yetmedi.")
+        st.warning(f"The greedy policy is stuck in a loop: cut off after {run.length} steps "
+                   "(`max_steps`). The value wave has not reached S yet; the episode budget was "
+                   "too small for this maze.")
 
 
 def animation(run: demo.DemoRun, key: tuple) -> None:
@@ -123,15 +124,15 @@ def animation(run: demo.DemoRun, key: tuple) -> None:
     by_episode = {s.episode: s for s in run.snapshots}
     left, right = st.columns([3, 2], gap="large")
     with right:
-        st.markdown("**Nasıl okunur**")
+        st.markdown("**How to read it**")
         st.html(legend_html())
-        st.caption("Renk: hücrenin en iyi hamlesinin Q değeri. Ölçek bütün karelerde aynı. "
-                   "Hücrenin üzerine gelince dört Q değeri görünür.")
+        st.caption("Colour: the Q value of the cell's best move. The scale is the same in every "
+                   "frame. Hover over a cell to see its four Q values.")
         chosen = st.select_slider("Snapshot (episode)", options=episodes, value=episodes[-1],
                                   format_func=lambda e: f"{e + 1:,}", key=f"frame_{key}")
         c1, c2 = st.columns(2)
-        speed = c1.selectbox("Hız", list(SPEEDS), index=1, key="speed")
-        play = c2.button("▶ Oynat", key="play", width="stretch")
+        speed = c1.selectbox("Speed", list(SPEEDS), index=1, key="speed")
+        play = c2.button("▶ Play", key="play", width="stretch")
         info = st.empty()
     with left:
         grid = st.empty()
@@ -153,9 +154,9 @@ def film_strip(run: demo.DemoRun) -> None:
     frames = demo.film_frames(run.snapshots, run.bfs_length)
     if not frames:
         return
-    st.subheader("Film şeridi")
-    st.caption("Ajan uzun bir yol bulup kısaltmıyor: değer G'den geriye yayılıyor, dalga S'ye "
-               "ulaştığı anda yol en kısa hâliyle ortaya çıkıyor.")
+    st.subheader("Film strip")
+    st.caption("The agent does not find a long path and then shorten it: the value spreads "
+               "back from G, and the moment the wave reaches S the path appears at its shortest.")
     norm = demo.value_norm(run.snapshots, run.grid_map, run.q_init)
     n = max(run.grid_map.height, run.grid_map.width)
     size = max(5, min(28, 190 // n))
@@ -164,28 +165,28 @@ def film_strip(run: demo.DemoRun) -> None:
         with col:
             st.markdown(f"<p class='demo-frame-label'>{frame.label}</p>", unsafe_allow_html=True)
             st.caption(f"ep {snap.episode + 1:,} · "
-                       + (f"{snap.length} adım" if snap.reached else "varamıyor"))
+                       + (f"{snap.length} steps" if snap.reached else "no arrival"))
             st.html(demo.grid_html(run.grid_map, snap.q, snap.path, norm, run.q_init, size=size))
 
 
 def main() -> None:
     st.markdown(CSS, unsafe_allow_html=True)
-    st.title("🎬 En kısa rotayı öğrenen ajan")
-    st.markdown("<div class='demo-sub'>Tabular Q-learning · ödül: hedef +1, adım −0.01, "
-                "duvara çarpma −0.1 · ajan haritayı bilmiyor, deneyerek öğreniyor</div>",
+    st.title("🎬 An agent that learns the shortest route")
+    st.markdown("<div class='demo-sub'>Tabular Q-learning · reward: goal +1, step −0.01, "
+                "wall bump −0.1 · the agent does not know the map, it learns by trying</div>",
                 unsafe_allow_html=True)
     st.session_state.setdefault("maze_seed", 1)
 
     c1, c2, c3, c4 = st.columns([2, 3, 2, 2], vertical_alignment="bottom")
-    size = c1.radio("Boyut", demo.SIZES, index=1, format_func=size_label, horizontal=True,
+    size = c1.radio("Size", demo.SIZES, index=1, format_func=size_label, horizontal=True,
                     key="size")
-    loop_name = c2.radio("Döngü", list(demo.LOOPS), index=1, horizontal=True, key="loop",
-                         help="Tek yol: mükemmel labirent. Döngü arttıkça alternatif rotalar ve "
-                              "kısa yollar açılır.")
-    c3.button("🎲 Ortam oluştur", on_click=new_maze_seed, key="new_maze", width="stretch")
-    go = c4.button("▶ En kısa rotayı bul", type="primary", key="train", width="stretch")
-    with st.expander("Labirent no (prova edilen bir labirenti tekrar kurmak için)"):
-        st.number_input("Labirent no", *demo.MAZE_SEED_RANGE, step=1, key="maze_seed")
+    loop_name = c2.radio("Loops", list(demo.LOOPS), index=1, horizontal=True, key="loop",
+                         help="Single path: a perfect maze. More loops open alternative routes and "
+                              "shortcuts.")
+    c3.button("🎲 New maze", on_click=new_maze_seed, key="new_maze", width="stretch")
+    go = c4.button("▶ Find the shortest route", type="primary", key="train", width="stretch")
+    with st.expander("Maze number (to rebuild a maze you rehearsed with)"):
+        st.number_input("Maze number", *demo.MAZE_SEED_RANGE, step=1, key="maze_seed")
 
     loop = demo.LOOPS[loop_name]
     seed = int(st.session_state.maze_seed)
@@ -193,9 +194,9 @@ def main() -> None:
     key = (size, loop, seed)
     episodes = demo.DEMO_EPISODES[(size, loop)]
 
-    st.markdown(f"**Labirent #{seed}** · {size_label(size)} · BFS en kısa yol "
-                f"**{shortest_path_length(maze)} adım** · serbest hücre {demo.free_cells(maze)} · "
-                f"eğitim {episodes:,} episode")
+    st.markdown(f"**Maze #{seed}** · {size_label(size)} · BFS shortest path "
+                f"**{shortest_path_length(maze)} steps** · free cells {demo.free_cells(maze)} · "
+                f"training {episodes:,} episodes")
 
     slot = st.empty()  # progress bar while training; always created (see train())
     run = st.session_state.get("run")
@@ -207,12 +208,12 @@ def main() -> None:
 
     if run is None:
         st.html(demo.grid_html(maze, max_height=GRID_HEIGHT))
-        st.caption("▶ En kısa rotayı bul: ajan bu labirentte sıfırdan eğitilir "
-                   "(bellekte; hiçbir dosya yazılmaz).")
+        st.caption("▶ Find the shortest route: the agent is trained from scratch on this maze "
+                   "(in memory; no files are written).")
         return
 
     result_banner(run)
-    if run.outcome == "loop" and st.button(f"Daha uzun eğit ({2 * run.episodes:,} episode)",
+    if run.outcome == "loop" and st.button(f"Train longer ({2 * run.episodes:,} episodes)",
                                            key="longer"):
         train(maze, key, 2 * run.episodes, slot)
         st.rerun()

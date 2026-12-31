@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortest Route Demo</title>
+<meta name="description" content="A tabular Q-learning agent learns the shortest path through a maze it cannot see. Runs entirely in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='%23f47230' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #191919; --ink-2: #666666; --navy: #13233f; --surface: #ffffff; --tint: #f1f4f8;
+  --line: #e7e7e7; --blue: #257de0; --orange: #f47230; --wall: #474747; --free: #f1f1f1;
+  --unvisited: #dcdcdc; --ok: #1b7f3b; --warn: #a35a00; --bad: #a3262a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--surface); color: var(--ink); }
+body { font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Calibri, sans-serif; }
+header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+header .mark { width: 22px; height: 22px; border: 3px solid var(--orange); border-radius: 3px; flex: none; }
+header h1 { margin: 0; font: 650 1.55rem/1.2 Cambria, Georgia, serif; }
+header p { margin: 2px 0 0; color: #c9d3e3; font-size: 0.98rem; }
+main { padding: 14px 24px 32px; max-width: 1500px; margin: 0 auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; }
+.group { display: flex; flex-direction: column; gap: 5px; }
+.group > span { font-size: 0.9rem; color: var(--ink-2); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid #c9ced6; border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 8px 14px; font: inherit; cursor: pointer; color: var(--ink); }
+.seg button + button { border-left: 1px solid #c9ced6; }
+.seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+.btn { border: 1px solid #c9ced6; background: #fff; border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.btn:hover { border-color: var(--navy); }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 650; }
+.btn.primary:hover { filter: brightness(0.95); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+input[type=number] { width: 6.5em; font: inherit; padding: 7px 8px; border: 1px solid #c9ced6; border-radius: 8px; }
+.info { margin: 14px 0 4px; font-size: 1.05rem; }
+.progress { height: 26px; background: var(--tint); border-radius: 6px; overflow: hidden; position: relative; margin: 8px 0; }
+.progress > div { height: 100%; width: 0; background: var(--blue); transition: width 0.1s; }
+.progress > span { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 10px; font-size: 0.9rem; }
+.banner { font-size: 1.9rem; font-weight: 650; margin: 6px 0 0; }
+.sub { color: var(--ink-2); margin: 2px 0 8px; }
+.note { border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+.note.info { background: #e8f1fc; }
+.note.warn { background: #fdf1e3; }
+.stage { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 28px; align-items: start; margin-top: 10px; }
+.grid { display: grid; font-family: system-ui, sans-serif; user-select: none; }
+.grid > div { display: flex; align-items: center; justify-content: center; border-radius: 3px; }
+.panel h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.legend { line-height: 2; }
+.chip { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; vertical-align: middle; margin-right: 0.45em; }
+.caption { color: var(--ink-2); font-size: 0.95rem; }
+.slider { width: 100%; margin: 6px 0; accent-color: var(--navy); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+select { font: inherit; padding: 7px 8px; border: 1px solid #c9ced6; border-radius: 8px; background: #fff; }
+.frame-info { margin-top: 12px; font-size: 1.05rem; }
+h3 { font: 650 1.3rem Cambria, Georgia, serif; margin: 28px 0 2px; }
+.film { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
+.film figure { margin: 0; }
+.film figcaption { font-weight: 650; font-size: 0.95rem; }
+.film figcaption small { display: block; font-weight: 400; color: var(--ink-2); }
+footer { color: var(--ink-2); font-size: 0.9rem; border-top: 1px solid var(--line); margin-top: 32px; padding-top: 12px; }
+footer a { color: var(--blue); }
+.hidden { display: none !important; }
+@media (max-width: 900px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .banner { font-size: 1.4rem; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark" aria-hidden="true"></div>
+  <div>
+    <h1>An agent that learns the shortest route</h1>
+    <p>Tabular Q-learning · reward: goal +1, step −0.01, wall bump −0.1 · the agent does not know the map, it learns by trying</p>
+  </div>
+</header>
+<main>
+  <section class="controls" aria-label="Controls">
+    <div class="group"><span>Size</span><div class="seg" id="size"></div></div>
+    <div class="group"><span>Loops</span><div class="seg" id="loops" title="Single path: a perfect maze. More loops open alternative routes and shortcuts."></div></div>
+    <div class="group"><span>Maze number</span><input type="number" id="seed" min="1" max="9999" step="1"></div>
+    <button class="btn" id="new-maze">🎲 New maze</button>
+    <button class="btn primary" id="train">▶ Find the shortest route</button>
+  </section>
+
+  <p class="info" id="info"></p>
+  <div class="progress hidden" id="progress"><div></div><span></span></div>
+
+  <section id="result" class="hidden">
+    <p class="banner" id="banner"></p>
+    <p class="sub" id="banner-sub"></p>
+    <div class="note info hidden" id="note-longer"></div>
+    <div class="note warn hidden" id="note-loop"></div>
+    <button class="btn hidden" id="longer"></button>
+  </section>
+
+  <div class="stage">
+    <div id="grid-box"><div class="grid" id="grid" role="img" aria-label="Maze"></div></div>
+    <aside class="panel">
+      <p class="caption" id="idle-hint">▶ Find the shortest route: the agent is trained from scratch on this maze, right here in your browser.</p>
+      <div id="anim-controls" class="hidden">
+        <h2>How to read it</h2>
+        <div class="legend" id="legend"></div>
+        <p class="caption">Colour: the Q value of the cell's best move. The scale is the same in every frame. Hover over a cell to see its four Q values.</p>
+        <label class="caption" for="frame">Snapshot (episode)</label>
+        <input type="range" class="slider" id="frame" min="0" value="0">
+        <div class="row">
+          <select id="speed" aria-label="Speed"><option value="80">Fast</option><option value="250" selected>Normal</option><option value="600">Slow</option></select>
+          <button class="btn" id="play">▶ Play</button>
+        </div>
+        <div class="frame-info" id="frame-info"></div>
+      </div>
+    </aside>
+  </div>
+
+  <section id="film-box" class="hidden">
+    <h3>Film strip</h3>
+    <p class="caption">The agent does not find a long path and then shorten it: the value spreads back from G, and the moment the wave reaches S the path appears at its shortest.</p>
+    <div class="film" id="film"></div>
+  </section>
+
+  <footer>
+    Static version of the project's live demo. The maze generator, the random number generator (numpy PCG64) and the Q-learning loop are ported from the Python code and give bit-identical results (checked by <code>tests/test_web_parity.py</code>), so "Maze #1" is the maze on the slides.
+    Source: <a href="https://github.com/hayriakyldz07/rl-route-planning">github.com/hayriakyldz07/rl-route-planning</a>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
