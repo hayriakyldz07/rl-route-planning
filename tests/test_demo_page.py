@@ -32,8 +32,8 @@ def ok(at):
 
 def test_first_render_shows_the_maze_and_no_result(page):
     text = markdown_text(page)
-    assert "Labirent #1" in text and "15×15" in text and "BFS en kısa yol" in text
-    assert "800 episode" in text
+    assert "Maze #1" in text and "15×15" in text and "BFS shortest path" in text
+    assert "800 episodes" in text
     assert BANNER not in text  # nothing trained yet
 
 
@@ -42,7 +42,7 @@ def test_new_maze_button_draws_another_maze(page):
     ok(page.run())
     seed = page.session_state["maze_seed"]
     assert demo.MAZE_SEED_RANGE[0] <= seed <= demo.MAZE_SEED_RANGE[1]
-    assert f"Labirent #{seed}" in markdown_text(page)
+    assert f"Maze #{seed}" in markdown_text(page)
 
 
 def test_training_a_small_maze_shows_the_story(page):
@@ -50,10 +50,10 @@ def test_training_a_small_maze_shows_the_story(page):
     page.button(key="train").click()
     ok(page.run())
     text = markdown_text(page)
-    assert "✅ Ajan" in text and "BFS" in text and "en kısa yol bulundu" in text
-    assert "Film şeridi" in [s.value for s in page.subheader]
-    assert "kayıp" in text and "son" in text
-    assert any("ortam adımı" in c.value for c in page.caption)
+    assert "✅ Agent" in text and "BFS" in text and "shortest path found" in text
+    assert "Film strip" in [s.value for s in page.subheader]
+    assert "lost" in text and "final" in text
+    assert any("environment steps" in c.value for c in page.caption)
 
     # scrub the animation to the first snapshot
     slider = page.select_slider(key=f"frame_{(9, 0.05, 1, 300)}")
@@ -66,11 +66,11 @@ def test_changing_a_control_hides_the_old_result(page):
     page.radio(key="size").set_value(9)
     page.button(key="train").click()
     ok(page.run())
-    page.radio(key="loop").set_value("Çok döngü")
+    page.radio(key="loop").set_value("Many loops")
     ok(page.run())
     text = markdown_text(page)
-    assert BANNER not in text and "Çok döngü" not in text  # stale run hidden
-    assert "Labirent #1" in text
+    assert BANNER not in text and "Many loops" not in text  # stale run hidden
+    assert "Maze #1" in text
 
 
 def test_budget_failure_offers_longer_training(page, monkeypatch):
@@ -78,8 +78,8 @@ def test_budget_failure_offers_longer_training(page, monkeypatch):
     page.radio(key="size").set_value(9)
     page.button(key="train").click()
     ok(page.run())
-    assert "❌ Ajan hedefe varamıyor" in markdown_text(page)
-    assert any("döngüde" in w.value for w in page.warning)
+    assert "❌ Agent does not reach the goal" in markdown_text(page)
+    assert any("stuck in a loop" in w.value for w in page.warning)
     page.button(key="longer").click()  # 3 -> 6 episodes, still far too few
     ok(page.run())
     assert page.session_state["run"].episodes == 6
@@ -89,7 +89,7 @@ def test_play_runs_every_frame(page):
     page.radio(key="size").set_value(9)
     page.button(key="train").click()
     ok(page.run())
-    page.selectbox(key="speed").set_value("Hızlı")
+    page.selectbox(key="speed").set_value("Fast")
     page.button(key="play").click()
     ok(page.run(timeout=TIMEOUT))
     # after the animation the last frame stays on screen

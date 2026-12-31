@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortest Route Demo</title>
+<meta name="description" content="A tabular Q-learning agent learns the shortest path through a maze it cannot see. Runs entirely in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='2' fill='none' stroke='%23f47230' stroke-width='2.5'/%3E%3C/svg%3E">
+<!-- Raise ?v= (here and on app.js at the bottom) with every change to these files: a browser must never mix old and new ones. -->
+<script type="importmap">{ "imports": {
+  "three": "./vendor/three.module.min.js",
+  "./routeplan.js": "./routeplan.js?v=4",
+  "./scene3d.js": "./scene3d.js?v=4"
+} }</script>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #191919; --ink-2: #5c5f66; --line: #dadce1; --field: #f3f3f4;
+  --goal: #1f9d55; --trail: #ffc629; --blue: #1b64be; --route: #f47230; --action: #c2470c; --ok: #1b7f3b; --warn: #8f4e00; --bad: #a3262a;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; background: #fff; color: var(--ink); }
+body { font: 16px/1.5 "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+h1 { margin: 0; font-size: 2.1rem; line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { margin: 0; font-size: 1.7rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+p { margin: 0; }
+.quiet { color: var(--ink-2); font-size: 0.94rem; }
+.hidden { display: none !important; }
+
+.app { display: grid; grid-template-columns: 372px minmax(0, 1fr); height: max(100svh, 620px); }
+.panel { padding: 28px 26px 22px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+.group > span, .group > label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+.seg { display: flex; background: var(--field); border-radius: 10px; padding: 3px; }
+.seg button { flex: 1; border: 0; background: none; border-radius: 8px; min-height: 40px; padding: 4px 6px; font: inherit; font-size: 0.94rem; color: var(--ink); cursor: pointer; white-space: nowrap; transition: background 0.2s; }
+.seg button:hover { background: #e6e7ea; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.row { display: flex; gap: 10px; align-items: end; }
+.btn, input[type=number], select { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; padding: 8px 14px; }
+.btn { cursor: pointer; font-weight: 600; white-space: nowrap; transition: background 0.2s, transform 0.12s; }
+.btn:hover { background: var(--field); }
+.btn:active { transform: translateY(2px); }
+.btn.primary { background: var(--action); border-color: var(--action); color: #fff; min-height: 52px; font-size: 1.08rem; width: 100%; }
+.btn.primary:hover { background: #a63b08; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+input[type=number] { width: 7em; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.progress { height: 30px; background: var(--field); border-radius: 8px; overflow: hidden; position: relative; }
+.progress > div { height: 100%; width: 0; background: #b9d6f8; }
+.progress > span { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 12px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+#result { display: grid; gap: 8px; animation: appear 0.45s ease-out; }
+.score { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.score div { font-size: 0.92rem; color: var(--ink-2); }
+.score b { display: block; font-size: 2.9rem; line-height: 1; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.score div:first-child b { color: var(--action); }
+#banner { font-weight: 700; font-size: 1.1rem; }
+#banner[data-outcome=optimal] { color: var(--ok); }
+#banner[data-outcome=longer] { color: var(--warn); }
+#banner[data-outcome=loop] { color: var(--bad); }
+@keyframes appear { from { opacity: 0; transform: translateY(12px); } }
+
+.stage { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: linear-gradient(#cfe3f7, #eef3f3 70%); }
+#scene { grid-row: 2; position: relative; overflow: hidden; }
+#scene canvas { display: block; position: absolute; inset: 0; cursor: grab; }
+#scene canvas:active { cursor: grabbing; }
+#flat { position: absolute; inset: 0; display: grid; place-content: center; }
+.views { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; }
+.views .btn { padding: 8px 13px; border-color: transparent; }
+.hint { position: absolute; left: 20px; bottom: 14px; font-size: 0.9rem; color: #3f4650; pointer-events: none; }
+#tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 11px; font-size: 0.86rem; line-height: 1.4; white-space: pre; font-variant-numeric: tabular-nums; }
+
+.story { grid-row: 1; padding: 14px 20px 12px; background: #fff; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.steps li { border-top: 5px solid var(--line); padding-top: 5px; font-size: 0.92rem; font-weight: 600; color: var(--ink-2); transition: border-color 0.3s; }
+.steps li.done { border-color: #a9d8bd; }
+.steps li.now { border-color: var(--goal); color: var(--ink); }
+.story-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; align-items: center; min-height: 3em; }
+#attempt { text-align: right; font-size: 0.88rem; color: var(--ink-2); min-width: 9.5em; }
+#attempt b { display: block; font-size: 1.5rem; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.dock { grid-row: 3; background: #fff; padding: 12px 20px 14px; display: grid; gap: 8px; border-top: 1px solid var(--line); }
+.transport { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+#play, #speed { align-self: end; }
+#curve { display: block; width: 100%; height: 54px; overflow: visible; }
+.curve-text { display: flex; justify-content: space-between; gap: 4px 16px; font-size: 0.86rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.curve-text b { color: var(--ink); }
+#play { min-width: 92px; }
+#frame { display: block; width: 100%; height: 30px; accent-color: var(--action); margin: 0; }
+.dock-text { display: flex; flex-wrap: wrap; gap: 4px 22px; justify-content: space-between; font-size: 0.92rem; }
+#frame-info { font-variant-numeric: tabular-nums; }
+#legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); }
+.chip { display: inline-block; width: 0.95em; height: 0.95em; border-radius: 3px; vertical-align: -0.1em; margin-right: 0.4em; }
+.chip.ramp { width: 3.4em; background: linear-gradient(90deg, #cce3fd, #84b9f3, #338ced, #1b64be, #0e3d7e); }
+
+.below { padding: 44px 28px 32px; }
+.below > p { max-width: 66ch; margin-top: 8px; }
+.film { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 22px 18px; margin-top: 22px; }
+.film button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform 0.2s; }
+.film button:hover { transform: translateY(-4px); }
+.film .cap { display: block; font-weight: 650; font-size: 0.94rem; margin-bottom: 6px; }
+.film small { display: block; font-weight: 400; font-size: 0.86rem; color: var(--ink-2); }
+.grid { display: grid; user-select: none; }
+.grid > span { display: flex; align-items: center; justify-content: center; border-radius: 2px; }
+footer { color: var(--ink-2); font-size: 0.9rem; padding: 20px 28px 32px; border-top: 1px solid var(--line); }
+footer p { max-width: 90ch; }
+footer a { color: var(--blue); }
+code { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .app { display: block; height: auto; }
+  .panel { padding: 22px 16px; }
+  .stage { grid-template-rows: auto min(100vw, 60svh) auto; }
+  .story { padding-inline: 16px; }
+  .steps li { font-size: 0.82rem; line-height: 1.25; }
+  .story-text { min-height: 9.5em; align-content: start; grid-template-columns: minmax(0, 1fr); }
+  #attempt { text-align: left; }
+  #attempt b { display: inline; font-size: 1.1rem; margin-right: 0.3em; }
+  .hint { display: none; }
+  .dock { padding-inline: 16px; }
+  .transport { grid-template-columns: auto 1fr; }
+  .timeline { grid-column: 1 / -1; grid-row: 1; }
+  .below, footer { padding-inline: 16px; }
+}
+@media (min-width: 901px) and (max-height: 800px) {
+  .panel { gap: 13px; padding-block: 20px 16px; }
+  h1 { font-size: 1.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="app">
+    <section class="panel" aria-label="Controls">
+      <h1>An agent that learns the shortest route</h1>
+      <p class="quiet">It cannot see the map. It learns by trying: goal +1, step −0.01, wall bump −0.1 (tabular Q-learning).</p>
+      <div class="group"><span>Size</span><div class="seg" id="size"></div></div>
+      <div class="group"><span>Loops</span><div class="seg" id="loops" title="Single path: a perfect maze. More loops open alternative routes and shortcuts."></div></div>
+      <div class="row">
+        <div class="group"><label for="seed">Maze number</label><input type="number" id="seed" min="1" max="9999" step="1"></div>
+        <button class="btn" id="new-maze">New maze</button>
+      </div>
+      <button class="btn primary" id="train">Find the shortest route</button>
+      <p class="quiet" id="info"></p>
+      <div class="progress hidden" id="progress"><div></div><span></span></div>
+      <section id="result" class="hidden" aria-live="polite">
+        <div class="score"><div><b id="agent-steps"></b>agent steps</div><div><b id="bfs-steps"></b>BFS shortest path</div></div>
+        <p id="banner"></p>
+        <p class="quiet" id="banner-sub"></p>
+        <p id="note-longer" class="hidden"></p>
+        <p id="note-loop" class="hidden"></p>
+        <button class="btn hidden" id="longer"></button>
+      </section>
+    </section>
+
+    <section class="stage" aria-label="Maze">
+      <div class="story hidden" id="story">
+        <ol class="steps" id="steps"><li>Explore</li><li>Value spreads</li><li>Route appears</li><li>Route settles</li></ol>
+        <div class="story-text"><p id="story-line"></p><p id="attempt"></p></div>
+      </div>
+      <div id="scene" role="img" aria-label="Maze">
+        <div id="flat" class="hidden"><div class="grid" id="grid"></div></div>
+        <p class="hint" id="hint">Drag to rotate, Ctrl or ⌘ + scroll to zoom</p>
+        <div class="views" id="views">
+          <button class="btn" id="view-home">3D</button>
+          <button class="btn" id="view-top">Top</button>
+          <button class="btn" id="zoom-in" aria-label="Zoom in">+</button>
+          <button class="btn" id="zoom-out" aria-label="Zoom out">−</button>
+        </div>
+        <div id="tip" class="hidden"></div>
+      </div>
+      <div class="dock hidden" id="dock">
+        <div class="transport">
+          <button class="btn" id="play">Play</button>
+          <div class="timeline">
+            <div class="curve-text"><span id="curve-now"></span><span>dashed: shortest possible</span></div>
+            <svg id="curve" role="img" aria-label="Steps per training episode"></svg>
+            <input type="range" id="frame" min="0" value="0" aria-label="Snapshot (episode)">
+          </div>
+          <select id="speed" aria-label="Speed"><option value="80">Fast</option><option value="250" selected>Normal</option><option value="600">Slow</option></select>
+        </div>
+        <div class="dock-text">
+          <div id="frame-info"></div>
+          <div id="legend">
+            <span>far from G <span class="chip ramp"></span>close to G (higher = better)</span>
+            <span><span class="chip" style="background:#dcdcdc"></span>never updated</span>
+            <span><span class="chip" style="background:var(--trail)"></span>cells tried in this attempt</span>
+            <span><span class="chip" style="background:var(--route)"></span>learned route</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section id="film-box" class="below hidden">
+    <h2>The value spreads back from the goal</h2>
+    <p class="quiet">The agent does not find a long path and then shorten it. The moment the wave of values reaches S, the path appears at its shortest. Select a frame to see it in 3D.</p>
+    <div class="film" id="film"></div>
+  </section>
+</main>
+<footer>
+  <p>Static version of the project's live demo. The maze generator, the random number generator (numpy PCG64) and the Q-learning loop are ported from the Python code and give bit-identical results (checked by <code>tests/test_web_parity.py</code>), so "Maze #1" is the maze on the slides.
+  Source: <a href="https://github.com/hayriakyldz07/rl-route-planning">github.com/hayriakyldz07/rl-route-planning</a></p>
+</footer>
+<script type="module" src="app.js?v=4"></script>
+</body>
+</html>

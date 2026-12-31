@@ -1,0 +1,6 @@
+{
+  "name": "rl-route-planning-web",
+  "private": true,
+  "type": "module",
+  "description": "Static browser version of the live demo (GitHub Pages). No dependencies, no build step."
+}

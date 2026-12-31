@@ -4,7 +4,7 @@ Faz 3 ([spec](../specs/faz-3-sunum.md)). Bu klasörde slaytlar (`sunum.pptx`), s
 
 ## Slaytlar (`sunum.pptx`)
 
-16 slayt, 16:9. Her slaydın konuşmacı notunda konuşmacı (K1/K2), dakika ve söylenecek metin yazar. Akış ve dakikalar [rapor §7](../rapor.md)'deki tabloyla aynıdır:
+16 slayt, 16:9, **İngilizce** (sunum İngilizce yapılır; 2026-12-24'te Türkçeden çevrildi, Türkçe hâli git geçmişinde). Her slaydın konuşmacı notunda konuşmacı (MUSTAFA = K1, HAYRI = K2), dakika ve söylenecek metin İngilizce yazar. Akış ve dakikalar [rapor §7](../rapor.md)'deki tabloyla aynıdır:
 
 | Slayt | Bölüm | Konuşmacı | Tablodaki madde |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Faz 3 ([spec](../specs/faz-3-sunum.md)). Bu klasörde slaytlar (`sunum.pptx`), s
 
 - 10. slayttaki iki grafik PowerPoint'in kendi grafikleridir. Sayılar karşılaştırma CSV'sinden okunur; PowerPoint'te "Verileri düzenle" ile görülebilir. Diğer görseller `img/`'den gelen resimlerdir.
 - 6. slayttaki GIF yalnızca **slayt gösterisinde** oynar; düzenleme görünümünde ilk karesi görünür.
-- Başlık slaytında konuşmacı adları yok; PowerPoint'te alt başlığa eklenebilir.
+- Başlık slaytının alt başlığında konuşmacıların adları var ("Mustafa & Hayri").
 - Tema (renkler, Cambria/Calibri) slayt ana sayfasındadır. Tasarım → Varyantlar → Renkler ile tek yerden değiştirilebilir.
 
 ### Yeniden üretme
@@ -32,6 +32,8 @@ node docs/sunum/build_deck.js                # → docs/sunum/sunum.pptx
 **Uyarı:** Yeniden üretmek, PowerPoint'te elle yapılan değişikliklerin üzerine yazar. Dosya PowerPoint'te açıksa yazma başarısız olur (EBUSY). Önce `img/` güncellenmeli (aşağıda).
 
 ## Görseller (`img/`)
+
+Görsellerdeki bütün yazılar İngilizcedir (dosya adları Türkçe kaldı).
 
 Görsellerin hepsi tek komutla, sabit seed'lerle yeniden üretilir:
 ```powershell

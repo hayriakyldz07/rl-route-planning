@@ -37,20 +37,20 @@ def start_app(app_path, runs_dir, monkeypatch):
 
 def test_empty_state(app_path, tmp_path, monkeypatch):
     at = start_app(app_path, tmp_path, monkeypatch)
-    assert "Henüz run yok" in at.info[0].value
+    assert "No runs yet" in at.info[0].value
     assert len(at.tabs) == 0
 
 
 def test_finished_run_renders_every_tab(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
-    assert [t.label for t in at.tabs] == ["📈 Metrikler", "▶️ Yol oynatma", "🔢 Q", "⚖️ Karşılaştır"]
+    assert [t.label for t in at.tabs] == ["📈 Metrics", "▶️ Replay", "🔢 Q", "⚖️ Compare"]
     assert at.selectbox(key="primary").value == "20261217-100001_4x4"  # newest first
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Durum"] == "✅ Bitti"
+    assert metrics["Status"] == "✅ Finished"
     assert metrics["Episode"] == "250 / 250"
-    assert metrics["BFS en kısa yol"] == "4"
-    assert metrics["Optimal mi?"] == "✅ Evet"
-    assert any("greedy (ε=0) yol" in m.value and "✅ optimal" in m.value for m in at.markdown)
+    assert metrics["BFS shortest path"] == "4"
+    assert metrics["Optimal?"] == "✅ Yes"
+    assert any("Greedy (ε=0) path" in m.value and "✅ optimal" in m.value for m in at.markdown)
     assert len(at.dataframe) >= 1  # Q-table (and the compare summary)
 
 
@@ -58,7 +58,7 @@ def test_snapshot_slider_and_other_run(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
     at.select_slider(key="q_20261217-100001_4x4").set_value(0).run()
     assert not at.exception
-    assert any("Episode 0 sonundaki Q" in m.value for m in at.markdown)
+    assert any("end of episode 0:" in m.value for m in at.markdown)
 
     at.selectbox(key="primary").set_value("20261217-100000_2x2").run()
     assert not at.exception
@@ -69,7 +69,7 @@ def test_compare_two_runs_normalized(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
     at.multiselect(key="compare").set_value(["20261217-100001_4x4", "20261217-100000_2x2"]).run()
     at.checkbox(key="cmp_norm").check().run()
-    at.selectbox(key="cmp_metric").set_value("Adım (ortalama)").run()
+    at.selectbox(key="cmp_metric").set_value("Steps (average)").run()
     assert not at.exception
 
 
@@ -86,11 +86,11 @@ def test_invalid_and_running_runs(app_path, trained_runs, tmp_path, monkeypatch)
 
     at = start_app(app_path, runs, monkeypatch)
     metrics = {m.label: m.value for m in at.metric}
-    assert metrics["Durum"] == "🔄 Çalışıyor" and metrics["Greedy yol"] == "—"
+    assert metrics["Status"] == "🔄 Running" and metrics["Greedy path"] == "—"
 
     at.selectbox(key="primary").set_value("20261217-090000_broken").run()
     assert not at.exception
-    assert "geçersiz" in at.warning[0].value
+    assert "invalid" in at.warning[0].value
 
 
 # --- Phase 2: live follow, density view, big maps, greedy chart -----------------------------------
@@ -131,35 +131,35 @@ def test_live_follow_shows_latest_snapshot_density(app_path, trained_runs, tmp_p
     runs = tmp_path / "runs"
     make_live_run(trained_runs / "20261217-100001_4x4" / "events.jsonl", runs)
     at = start_app(app_path, runs, monkeypatch)
-    assert {m.label: m.value for m in at.metric}["Durum"] == "🔄 Çalışıyor"
-    assert "Canlı takip: en son snapshot" in captions(at)
-    assert "Ziyaret edilen hücre" in captions(at)  # density view, no animation
+    assert {m.label: m.value for m in at.metric}["Status"] == "🔄 Running"
+    assert "Live follow: latest snapshot" in captions(at)
+    assert "Visited cells" in captions(at)  # density view, no animation
     assert not [s for s in at.select_slider if s.key.startswith(("replay_", "q_"))]
     assert not at.radio  # view choice is hidden while following
 
     at.toggle(key="follow").set_value(False).run()
     assert not at.exception
     assert at.select_slider(key="replay_20261217-120000_live")
-    assert at.radio(key="view_20261217-120000_live").value == "Adım adım"  # small map default
+    assert at.radio(key="view_20261217-120000_live").value == "Step by step"  # small map default
 
 
 def test_greedy_chart_on_phase2_run(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
     text = " ".join(m.value for m in at.markdown)
-    assert "Greedy politika (ε=0) her snapshot'ta" in text and "ilk kez" in text
+    assert "Greedy policy (ε=0) at every snapshot" in text and "first optimal at" in text
 
 
 def test_density_view_on_finished_run(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
-    at.radio(key="view_20261217-100001_4x4").set_value("Ziyaret yoğunluğu").run()
+    at.radio(key="view_20261217-100001_4x4").set_value("Visit density").run()
     assert not at.exception
-    assert "Turuncu çerçeve" in captions(at)
+    assert "Orange outline" in captions(at)
 
 
 def test_big_map_defaults(app_path, big_run, monkeypatch):
     at = start_app(app_path, big_run, monkeypatch)
-    assert at.radio(key="view_20261217-130000_big").value == "Ziyaret yoğunluğu"
-    assert "haritada ısı haritasına sayı yazılmaz" in captions(at)
+    assert at.radio(key="view_20261217-130000_big").value == "Visit density"
+    assert "the heatmap has no numbers" in captions(at)
 
 
 def test_old_run_without_greedy_fields(app_path, trained_runs, tmp_path, monkeypatch):
@@ -185,18 +185,18 @@ def test_old_run_without_greedy_fields(app_path, trained_runs, tmp_path, monkeyp
     (old / "events.jsonl").write_text("\n".join(out) + "\n", encoding="utf-8")
 
     at = start_app(app_path, runs, monkeypatch)
-    assert "Faz 2'den önceki bir run" in captions(at)
-    at.selectbox(key="cmp_metric").set_value("Greedy yol uzunluğu (snapshot'larda)").run()
+    assert "a run from before Phase 2" in captions(at)
+    at.selectbox(key="cmp_metric").set_value("Greedy path length (at snapshots)").run()
     assert not at.exception
-    assert any("greedy ölçümü Faz 2 run'larında var" in i.value for i in at.info)
-    at.selectbox(key="cmp_metric").set_value("Düşme sayısı (ortalama)").run()
+    assert any("the greedy measurement exists in Phase 2 runs" in i.value for i in at.info)
+    at.selectbox(key="cmp_metric").set_value("Falls (average)").run()
     assert not at.exception  # missing falls read as 0
 
 
 def test_compare_greedy_metric(app_path, trained_runs, monkeypatch):
     at = start_app(app_path, trained_runs, monkeypatch)
     at.multiselect(key="compare").set_value(["20261217-100001_4x4", "20261217-100000_2x2"]).run()
-    at.selectbox(key="cmp_metric").set_value("Greedy yol uzunluğu (snapshot'larda)").run()
+    at.selectbox(key="cmp_metric").set_value("Greedy path length (at snapshots)").run()
     at.checkbox(key="cmp_norm").check().run()
     assert not at.exception
 
@@ -225,16 +225,16 @@ def cliff_runs(tmp_path_factory):
 def test_cliff_run_shows_cliffs_and_falls(app_path, cliff_runs, monkeypatch):
     at = start_app(app_path, cliff_runs, monkeypatch)
     assert at.selectbox(key="primary").value == "20261222-100001_sarsa"
-    assert any("Uçuruma düşme" in m.value and "sarsa" in m.value for m in at.markdown)
+    assert any("Cliff falls" in m.value and "sarsa" in m.value for m in at.markdown)
     assert "~" in "".join(h.proto.body for h in at.get("html"))  # cliff cells in the grid view
 
-    at.radio(key="view_20261222-100001_sarsa").set_value("Adım adım").run()
+    at.radio(key="view_20261222-100001_sarsa").set_value("Step by step").run()
     assert not at.exception
-    assert "uçuruma düşüş" in captions(at)
+    assert "a fall off the cliff" in captions(at)
 
     at.multiselect(key="compare").set_value(
         ["20261222-100000_q_learning", "20261222-100001_sarsa"]).run()
-    at.selectbox(key="cmp_metric").set_value("Düşme sayısı (ortalama)").run()
+    at.selectbox(key="cmp_metric").set_value("Falls (average)").run()
     assert not at.exception
-    algorithms = set(at.dataframe[-1].value["algoritma"])
+    algorithms = set(at.dataframe[-1].value["algorithm"])
     assert algorithms == {"q_learning", "sarsa"}

@@ -77,27 +77,27 @@ def test_film_frames_tell_the_measured_story():
     # misses while the value spreads, optimal at once, breaks once, then settles
     frames = demo.film_frames(fake_snapshots(".......O.OOOOO"), bfs_length=4)
     assert labels(frames) == [
-        (0, "kayıp"), (30, "değer yayılıyor"), (50, "değer yayılıyor"),
-        (70, "ilk varış · ilk optimal"), (80, "bozuldu"), (90, "kalıcı optimal"), (130, "son"),
+        (0, "lost"), (30, "values spreading"), (50, "values spreading"),
+        (70, "first arrival · first optimal"), (80, "broke"), (90, "stays optimal"), (130, "final"),
     ]
 
 
 def test_film_frames_long_path_phase_when_it_happens():
     frames = demo.film_frames(fake_snapshots("....LLLOOO"), bfs_length=4)
-    assert (60, "uzun yol") in labels(frames)  # middle of the long run 50-60
-    assert (40, "ilk varış") in labels(frames) and (70, "ilk optimal · kalıcı optimal") in labels(frames)
+    assert (60, "longer path") in labels(frames)  # middle of the long run 50-60
+    assert (40, "first arrival") in labels(frames) and (70, "first optimal · stays optimal") in labels(frames)
 
 
 def test_film_frames_never_reached():
     frames = demo.film_frames(fake_snapshots("......"), bfs_length=4)
-    assert labels(frames) == [(0, "kayıp"), (20, "değer yayılıyor"), (40, "değer yayılıyor"),
-                              (50, "son")]
+    assert labels(frames) == [(0, "lost"), (20, "values spreading"), (40, "values spreading"),
+                              (50, "final")]
 
 
 def test_film_frames_fill_in_when_the_story_is_short():
     frames = demo.film_frames(fake_snapshots("OOOOO"), bfs_length=4)
-    assert labels(frames) == [(0, "kayıp · ilk varış · ilk optimal · kalıcı optimal"),
-                              (20, "ara"), (40, "son")]
+    assert labels(frames) == [(0, "lost · first arrival · first optimal · stays optimal"),
+                              (20, "between"), (40, "final")]
     assert demo.film_frames([], bfs_length=4) == []
 
 
@@ -127,7 +127,7 @@ def test_grid_html_marks_values_path_and_unvisited_cells():
     norm = demo.value_norm(run.snapshots, m, run.q_init)
     first = demo.grid_html(m, run.snapshots[0].q, run.snapshots[0].path, norm, run.q_init)
     last = demo.grid_html(m, run.snapshots[-1].q, run.snapshots[-1].path, norm, run.q_init)
-    assert "hiç güncellenmedi" in first  # after one episode most cells are still untouched
+    assert "never updated" in first  # after one episode most cells are still untouched
     assert last.count(demo.PATH_MARK) == len(set(run.snapshots[-1].path))
     assert "<b>S</b>" in last and "<b>G</b>" in last and "↑" in last
     assert demo.grid_html(m).count("<div") == m.n_cells + 1  # empty maze, no values
@@ -149,8 +149,8 @@ def small_run():
 
 def test_path_caption_matches_the_page(small_run):
     first, last = small_run.snapshots[0], small_run.snapshots[-1]
-    assert demo.path_caption(last, small_run.bfs_length) == f"ep {small_run.episodes} · 28 adım"
-    assert demo.path_caption(first, small_run.bfs_length) == "ep 1 · G'ye varamıyor"
+    assert demo.path_caption(last, small_run.bfs_length) == f"ep {small_run.episodes} · 28 steps"
+    assert demo.path_caption(first, small_run.bfs_length) == "ep 1 · does not reach G"
 
 
 def test_draw_grid_outlines_exactly_the_path(small_run):
